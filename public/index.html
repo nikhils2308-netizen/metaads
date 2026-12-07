@@ -441,6 +441,18 @@ td.r,th.r{text-align:right;white-space:nowrap}
  function onId(resp){const c=jwt(resp.credential);if(!c||c.aud!==cid){err('Google sign-in failed. Please try again.');return}
    err('');user={id:c.sub,email:c.email,name:c.name||c.email};step(2)}
  function askDrive(prompt){mode=entered?'reconnect':'signin';tc.requestAccessToken({login_hint:user?.email||'',prompt:prompt??''})}
+ async function checkAccess(){
+   try{
+     const m=await fetch('/api/me',{headers:{authorization:'Bearer '+tok},cache:'no-store'});
+     const j=await m.json().catch(()=>({}));
+     if(m.ok)return true;
+     tok=null;window.__authToken=null;ses.set(null);
+     if(m.status===403){err((user?.email||'This account')+' is not allowed to use this app. '+(j.error||'Use a different Google account.'));step(2)}
+     else if(m.status===401){user=null;err(j.error||'Your Google session expired. Sign in again.');step(1)}
+     else{err(j.error||'Could not verify this account. Please try again.');step(2)}
+   }catch(e){tok=null;window.__authToken=null;ses.set(null);err('Could not verify this account. Check your connection and try again.');step(2)}
+   return false
+ }
  async function onToken(r){
    if(r.error){err(r.error==='access_denied'?'Drive access was not allowed. The app needs it to save your data.':'Google said: '+r.error);return}
    if(!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.file')){err('Please tick the Google Drive box so your data can be saved, then try again.');step(2);return}
@@ -448,8 +460,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
    try{const a=await (await fetch('https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress,permissionId)',{headers:{Authorization:'Bearer '+tok}})).json();
      if(a.user){if(user&&entered&&a.user.emailAddress!==user.email){err('');setSync('bad','That was a different Google account. Reconnect with '+user.email);tok=null;return}
        user={id:a.user.permissionId||user?.id,email:a.user.emailAddress,name:a.user.displayName||user?.name||a.user.emailAddress}}}catch(e){}
-   try{const m=await fetch('/api/me',{headers:{authorization:'Bearer '+tok}});if(m.status===403){const j=await m.json().catch(()=>({}));tok=null;ses.set(null);
-       err((user?.email||'This account')+' is not allowed to use this app. '+(j.error?'':'')+'Use a different Google account.');step(2);return}}catch(e){}
+   if(!await checkAccess())return;
    ses.set({user,tok,exp});
    if(mode==='reconnect'){setSync('ok','Reconnected');flush();return}
    enter()}
@@ -473,7 +484,9 @@ td.r,th.r{text-align:right;white-space:nowrap}
    if(!fileId){const f=await (await api(`drive/v3/files?q=${qs(`name='${FILE}' and '${folderId}' in parents and trashed=false`)}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&spaces=drive`)).json();fileId=f.files?.[0]?.id||null}}
  async function load(){setSync('busy','Opening your Drive…');await locate();
    if(!fileId){setSync('ok','Saved to Drive');return null}
-   const j=await (await api(`drive/v3/files/${fileId}?alt=media`)).json();setSync('ok','Saved to Drive');return j&&j.store||null}
+   const j=await (await api(`drive/v3/files/${fileId}?alt=media`)).json();
+   if(!j||!Object.prototype.hasOwnProperty.call(j,'store')||!j.store||typeof j.store!=='object'||Array.isArray(j.store))throw{code:'invalid_data',message:'The Drive data file has an unexpected format'};
+   setSync('ok','Saved to Drive');return j.store}
  function fail(e){setSync('bad','Could not open your Drive data');const g=$('authGate');g.hidden=false;$('step1').hidden=true;$('step2').hidden=true;
    err('Your data could not be loaded from Google Drive'+(e&&e.message?' ('+e.message+')':'')+'. Check your connection and reload the page. Nothing was overwritten.')}
  function save(store){pending=store;clearTimeout(timer);setSync('busy','Saving…');timer=setTimeout(flush,1200)}
@@ -520,8 +533,8 @@ td.r,th.r{text-align:right;white-space:nowrap}
    $('connectDrive').onclick=()=>{err('');askDrive('')};
    $('otherAcct').onclick=()=>{err('');user=null;try{google.accounts.id.disableAutoSelect()}catch(e){};step(1)};
    const s=ses.get();
-   if(s&&s.tok&&s.exp>Date.now()+120000){user=s.user;tok=s.tok;exp=s.exp;window.__authToken=tok;enter();return}
-   if(s&&s.user){user=s.user;step(2);return}
+   if(s&&s.tok&&s.exp>Date.now()+120000){user=s.user;tok=s.tok;exp=s.exp;window.__authToken=tok;if(await checkAccess()){enter();return}}
+   if(s&&s.user&&user){step(2);return}
    step(1);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();

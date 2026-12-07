@@ -8,7 +8,7 @@ const PER_MINUTE = 12;
 const hits = new Map();
 
 export function onRequestGet({ env }) {
-  return json(200, { ready: Boolean(env.ANTHROPIC_API_KEY) });
+  return json(200, { ready: Boolean(env.ANTHROPIC_API_KEY && env.GOOGLE_CLIENT_ID) });
 }
 
 export async function onRequestPost({ request, env }) {
