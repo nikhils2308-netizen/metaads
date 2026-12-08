@@ -153,6 +153,7 @@ label>input,label>select,label>textarea{margin-top:6px;color:var(--ink);font-wei
   </div>
   <div class="chips" id="filters"></div>
   <div class="card list" id="leadList"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  <div class="acts" style="justify-content:center;margin-top:16px"><button id="btnMore" hidden>Load older leads</button></div>
   <p class="small" id="sampleNote" hidden style="text-align:center;margin-top:18px">Some leads are sample data so you can try the app. Remove them in Setup.</p>
 </section>
 
@@ -311,7 +312,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <p>The assistant answers only from what you save here.</p>
   </div>
   <div class="card sect"><h3>Build the profile from your website</h3>
-    <p class="muted">Copy the text of your courses, fees and about pages and paste it below. Claude fills in the fields for you to check.</p>
+    <p class="muted">Copy the text of your courses, fees and about pages and paste it below. AI can fill in the fields for you to check.</p>
     <textarea id="siteText" rows="5" placeholder="Paste website text here"></textarea>
     <div class="acts" style="margin-top:12px"><button class="pri" id="btnBrain">Fill profile from this text</button><span class="small" id="brainMsg"></span></div>
   </div>
@@ -377,10 +378,6 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .gate .note{font-size:13px;color:var(--mute);margin-top:16px;text-wrap:balance}
 .gate .err{margin-top:16px;padding:12px 16px;border-radius:14px;background:rgba(255,59,48,.1);color:#d70015;font-size:14px}
 .gate .err[hidden]{display:none}
-.drive{display:flex;gap:14px;text-align:left;align-items:flex-start;padding:16px 18px;border-radius:18px;background:var(--card);box-shadow:var(--sh);margin:0 0 22px}
-.drive .ic{flex:none;width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#34c759,#0071e3);position:relative}
-.drive .ic::after{content:'';position:absolute;inset:10px 9px;border:2px solid #fff;border-top-width:5px;border-radius:3px}
-.drive b{display:block;font-size:15px}.drive span{font-size:14px;color:var(--mute)}
 .gate .big2{width:100%;min-height:52px;font-size:17px;font-weight:600}
 .gate .linkb{background:none;color:var(--blue);margin-top:10px;font-size:15px}
 .sync{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);white-space:nowrap;flex:none}
@@ -402,183 +399,169 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <div class="mark"></div>
     <div class="gstep" id="step1">
       <h1>Sign in to your admissions desk.</h1>
-      <p>Use any Google account. Your data is saved in that account's own Google Drive.</p>
+      <p>Sign in with an approved company Google account to manage admissions leads.</p>
       <div class="gwrap" id="gBtn"></div>
       <div class="note">Google lets you choose an account, or use another account.</div>
-    </div>
-    <div class="gstep" id="step2" hidden>
-      <h1 id="hiName">Connect your Google Drive.</h1>
-      <p>Leads, chats, follow-ups and settings are saved in your Drive, so they're yours and they're backed up.</p>
-      <div class="drive"><span class="ic" aria-hidden="true"></span><div><b>Folder: AI Admission Recovery</b><span>The app can only see the files it creates there. It can't open anything else in your Drive.</span></div></div>
-      <button class="pri big2" id="connectDrive">Connect Google Drive</button>
-      <button class="linkb" id="otherAcct">Use a different Google account</button>
-      <div class="note" id="step2Note">Google will ask you to allow this once. Leave the Drive box ticked.</div>
     </div>
     <div class="err" id="gErr" hidden></div>
   </div>
 </div>
 <script>
-/* Real Google sign-in + Google Drive storage (free). Runs only on your own website, never inside claude.ai.
-   Without a GOOGLE_CLIENT_ID (from /api/config) the app opens as a local demo instead. */
+/* Google Identity Services login and D1-backed session cookie. */
 (()=>{
- if(window.claude)return;
- let ready;window.__authReady=new Promise(r=>ready=r);
  const $=id=>document.getElementById(id);
- const SCOPE='openid email https://www.googleapis.com/auth/drive.file';
- const FOLDER='AI Admission Recovery',FILE='admission-data.json',SK='aar-gsession';
- let cid='',tc=null,user=null,tok=null,exp=0,folderId=null,fileId=null,mode='signin';
- let pending=null,timer=null,saving=false,entered=false;
- const err=t=>{$('gErr').textContent=t||'';$('gErr').hidden=!t};
- const ses={get(){try{return JSON.parse(sessionStorage.getItem(SK))}catch(e){return null}},set(v){try{v?sessionStorage.setItem(SK,JSON.stringify(v)):sessionStorage.removeItem(SK)}catch(e){}}};
- function jwt(t){try{const b=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');const s=atob(b+'='.repeat((4-b.length%4)%4));return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))}catch(e){return null}}
- const loadGis=()=>new Promise((ok,no)=>{if(window.google?.accounts?.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>ok();s.onerror=()=>no();document.head.append(s);setTimeout(()=>window.google?.accounts?.oauth2?ok():no(),9000)});
-
- /* ---------- sign-in steps ---------- */
- function step(n){$('authGate').hidden=false;$('step1').hidden=n!==1;$('step2').hidden=n!==2;
-   if(n===1){$('gBtn').innerHTML='';const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
-     google.accounts.id.renderButton($('gBtn'),{type:'standard',theme:dark?'filled_black':'outline',size:'large',text:'signin_with',shape:'pill',logo_alignment:'left',width:Math.min(360,$('gBtn').clientWidth||360)})}
-   if(n===2){$('hiName').textContent=`Hi ${(user.name||'').split(' ')[0]||'there'}. Connect your Google Drive.`}}
- function onId(resp){const c=jwt(resp.credential);if(!c||c.aud!==cid){err('Google sign-in failed. Please try again.');return}
-   err('');user={id:c.sub,email:c.email,name:c.name||c.email};step(2)}
- function askDrive(prompt){mode=entered?'reconnect':'signin';tc.requestAccessToken({login_hint:user?.email||'',prompt:prompt??''})}
- async function checkAccess(){
-   try{
-     const m=await fetch('/api/me',{headers:{authorization:'Bearer '+tok},cache:'no-store'});
-     const j=await m.json().catch(()=>({}));
-     if(m.ok)return true;
-     tok=null;window.__authToken=null;ses.set(null);
-     if(m.status===403){err((user?.email||'This account')+' is not allowed to use this app. '+(j.error||'Use a different Google account.'));step(2)}
-     else if(m.status===401){user=null;err(j.error||'Your Google session expired. Sign in again.');step(1)}
-     else{err(j.error||'Could not verify this account. Please try again.');step(2)}
-   }catch(e){tok=null;window.__authToken=null;ses.set(null);err('Could not verify this account. Check your connection and try again.');step(2)}
-   return false
+ let clientId='',loginBusy=false,resolveAuth;
+ window.__authReady=new Promise(resolve=>{resolveAuth=resolve});
+ const showError=text=>{$('gErr').textContent=text||'';$('gErr').hidden=!text};
+ const showGate=()=>{
+   $('authGate').hidden=false;$('step1').hidden=false;$('gBtn').innerHTML='';
+   if(clientId&&window.google?.accounts?.id){
+     const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
+     google.accounts.id.renderButton($('gBtn'),{type:'standard',theme:dark?'filled_black':'outline',size:'large',text:'signin_with',shape:'pill',logo_alignment:'left',width:Math.min(360,$('gBtn').clientWidth||360)});
+   }
+ };
+ const loadGis=()=>new Promise((ok,no)=>{
+   if(window.google?.accounts?.id)return ok();
+   const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;
+   script.onload=()=>window.google?.accounts?.id?ok():no(new Error('Google sign-in did not initialize'));
+   script.onerror=()=>no(new Error('Could not load Google sign-in'));
+   document.head.append(script);setTimeout(()=>no(new Error('Google sign-in timed out')),9000);
+ });
+ async function enter(user){
+   window.__authUser=user;$('authGate').hidden=true;$('conn').textContent='Live';$('conn').classList.add('live');
+   addAccountMenu(user);resolveAuth(user);
  }
- async function onToken(r){
-   if(r.error){err(r.error==='access_denied'?'Drive access was not allowed. The app needs it to save your data.':'Google said: '+r.error);return}
-   if(!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.file')){err('Please tick the Google Drive box so your data can be saved, then try again.');step(2);return}
-   tok=r.access_token;exp=Date.now()+(+r.expires_in||3600)*1000;window.__authToken=tok;
-   try{const a=await (await fetch('https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress,permissionId)',{headers:{Authorization:'Bearer '+tok}})).json();
-     if(a.user){if(user&&entered&&a.user.emailAddress!==user.email){err('');setSync('bad','That was a different Google account. Reconnect with '+user.email);tok=null;return}
-       user={id:a.user.permissionId||user?.id,email:a.user.emailAddress,name:a.user.displayName||user?.name||a.user.emailAddress}}}catch(e){}
-   if(!await checkAccess())return;
-   ses.set({user,tok,exp});
-   if(mode==='reconnect'){setSync('ok','Reconnected');flush();return}
-   enter()}
- function enter(){if(entered)return;entered=true;$('authGate').hidden=true;window.__authUser=user;window.__authToken=tok;
-   window.__drive={load,save,fail};document.getElementById('demoReset')?.remove();document.getElementById('demoNote')?.remove();
-   addChrome();ready(user)}
- function leave(){ses.set(null);try{google.accounts.id.disableAutoSelect()}catch(e){};location.reload()}
-
- /* ---------- Google Drive storage ---------- */
- const G='https://www.googleapis.com/';
- async function api(path,opt={}){
-   if(!tok||Date.now()>exp-60000){needReconnect();throw{code:'expired'}}
-   const r=await fetch(G+path,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+tok}});
-   if(r.status===401){tok=null;needReconnect();throw{code:'expired'}}
-   if(!r.ok)throw{code:'http',message:'Drive error '+r.status};return r}
- const qs=s=>encodeURIComponent(s);
- async function locate(){
-   if(!folderId){const f=await (await api(`drive/v3/files?q=${qs(`name='${FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}&fields=files(id)&spaces=drive`)).json();
-     folderId=f.files?.[0]?.id;
-     if(!folderId){const c=await (await api('drive/v3/files?fields=id',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:FOLDER,mimeType:'application/vnd.google-apps.folder'})})).json();folderId=c.id}}
-   if(!fileId){const f=await (await api(`drive/v3/files?q=${qs(`name='${FILE}' and '${folderId}' in parents and trashed=false`)}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&spaces=drive`)).json();fileId=f.files?.[0]?.id||null}}
- async function load(){setSync('busy','Opening your Drive…');await locate();
-   if(!fileId){setSync('ok','Saved to Drive');return null}
-   const j=await (await api(`drive/v3/files/${fileId}?alt=media`)).json();
-   if(!j||!Object.prototype.hasOwnProperty.call(j,'store')||!j.store||typeof j.store!=='object'||Array.isArray(j.store))throw{code:'invalid_data',message:'The Drive data file has an unexpected format'};
-   setSync('ok','Saved to Drive');return j.store}
- function fail(e){setSync('bad','Could not open your Drive data');const g=$('authGate');g.hidden=false;$('step1').hidden=true;$('step2').hidden=true;
-   err('Your data could not be loaded from Google Drive'+(e&&e.message?' ('+e.message+')':'')+'. Check your connection and reload the page. Nothing was overwritten.')}
- function save(store){pending=store;clearTimeout(timer);setSync('busy','Saving…');timer=setTimeout(flush,1200)}
- async function flush(){
-   if(saving){clearTimeout(timer);timer=setTimeout(flush,800);return}
-   if(!pending)return;const snapshot=pending;pending=null;saving=true;
-   const body=JSON.stringify({app:'AI Admission Recovery',version:1,savedAt:new Date().toISOString(),account:user?.email,store:snapshot});
+ function addAccountMenu(user){
+   const conn=$('conn'),wrap=document.createElement('div');wrap.className='who';
+   const button=document.createElement('button');button.id='whoBtn';button.setAttribute('aria-label','Account');
+   button.textContent=(user.name||user.email||'?').trim()[0].toUpperCase();
+   const menu=document.createElement('div');menu.className='menu';menu.hidden=true;
+   const identity=document.createElement('div');identity.className='id';
+   const name=document.createElement('b');name.textContent=user.name||'Company user';
+   const email=document.createElement('span');email.textContent=user.email;identity.append(name,email);
+   const signout=document.createElement('button');signout.textContent='Sign out';
+   signout.onclick=async()=>{try{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'})}finally{location.reload()}};
+   menu.append(identity,signout);wrap.append(button,menu);conn.after(wrap);
+   button.onclick=event=>{event.stopPropagation();menu.hidden=!menu.hidden};
+   document.addEventListener('click',event=>{if(!wrap.contains(event.target))menu.hidden=true});
+ }
+ async function onCredential(response){
+   if(loginBusy)return;loginBusy=true;showError('Checking your company account...');
    try{
-     if(!folderId)await locate();
-     if(!fileId){const b='aar'+Math.random().toString(36).slice(2);
-       const multi=`--${b}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:FILE,parents:[folderId],mimeType:'application/json'})}\r\n--${b}\r\ncontent-type: application/json\r\n\r\n${body}\r\n--${b}--`;
-       const c=await (await api('upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'content-type':'multipart/related; boundary='+b},body:multi})).json();fileId=c.id}
-     else await api(`upload/drive/v3/files/${fileId}?uploadType=media`,{method:'PATCH',headers:{'content-type':'application/json'},body});
-     if(!pending)setSync('ok','Saved to Drive')}
-   catch(e){if(!pending)pending=snapshot;if(e.code!=='expired')setSync('bad','Not saved yet',true)}
-   finally{saving=false;if(pending&&tok&&Date.now()<exp-60000){clearTimeout(timer);timer=setTimeout(flush,4000)}}}
- function needReconnect(){setSync('bad','Drive session ended',true)}
- window.addEventListener('beforeunload',e=>{if(pending||saving){e.preventDefault();e.returnValue=''}});
-
- /* ---------- top bar: sync status + account menu ---------- */
- let syncEl=null;
- function setSync(kind,text,action){if(!syncEl)return;syncEl.className='sync'+(kind==='busy'?' busy':kind==='bad'?' bad':'');syncEl.textContent=text;
-   if(action){const b=document.createElement('button');b.textContent='Reconnect';b.onclick=()=>askDrive('');syncEl.append(b)}}
- function addChrome(){const c=$('conn');if(!c)return;
-   syncEl=document.createElement('div');syncEl.id='syncSt';syncEl.setAttribute('aria-live','polite');c.after(syncEl);c.style.display='none';setSync('busy','Opening your Drive…');
-   const w=document.createElement('div');w.className='who';const b=document.createElement('button');b.id='whoBtn';b.setAttribute('aria-label','Account');b.textContent=(user.name||'?').trim()[0].toUpperCase();
-   const m=document.createElement('div');m.className='menu';m.hidden=true;
-   const id=document.createElement('div');id.className='id';const nb=document.createElement('b');nb.textContent=user.name;const em=document.createElement('span');em.textContent=user.email;id.append(nb,em);
-   const dr=document.createElement('a');dr.textContent='Open my data in Google Drive';dr.target='_blank';dr.rel='noopener';dr.href='https://drive.google.com/drive/my-drive';
-   b.addEventListener('click',()=>{if(folderId)dr.href='https://drive.google.com/drive/folders/'+encodeURIComponent(folderId)});
-   const sw=document.createElement('button');sw.textContent='Switch Google account';sw.onclick=leave;
-   const so=document.createElement('button');so.textContent='Sign out';so.onclick=leave;
-   m.append(id,dr,sw,so);w.append(b,m);syncEl.after(w);
-   b.onclick=e=>{e.stopPropagation();m.hidden=!m.hidden};document.addEventListener('click',e=>{if(!w.contains(e.target))m.hidden=true})}
-
- /* ---------- start ---------- */
+     const result=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({credential:response.credential})});
+     const data=await result.json().catch(()=>({}));
+     if(!result.ok){showError(data.error||'This account could not sign in.');loginBusy=false;return}
+     await enter(data.user);
+   }catch(error){showError('Could not sign in. Check your connection and try again.');loginBusy=false}
+ }
  async function start(){
-   let cfg=null;try{const r=await fetch('/api/config',{cache:'no-store'});if(r.ok)cfg=await r.json()}catch(e){}
-   if(!cfg||!cfg.googleClientId){ready(null);return}
-   cid=cfg.googleClientId;
-   try{await loadGis()}catch(e){$('authGate').hidden=false;$('step1').hidden=true;err('Google sign-in could not load. Check your internet connection and refresh.');return}
-   google.accounts.id.initialize({client_id:cid,callback:onId,auto_select:true,cancel_on_tap_outside:true,itp_support:true,use_fedcm_for_prompt:true,use_fedcm_for_button:true});
-   tc=google.accounts.oauth2.initTokenClient({client_id:cid,scope:SCOPE,include_granted_scopes:true,callback:onToken,error_callback:e=>{err(e.type==='popup_closed'?'The Google window was closed. Tap Connect Google Drive to try again.':e.type==='popup_failed_to_open'?'Your browser blocked the Google window. Allow pop-ups for this site and try again.':'Google sign-in error: '+e.type)}});
-   $('connectDrive').onclick=()=>{err('');askDrive('')};
-   $('otherAcct').onclick=()=>{err('');user=null;try{google.accounts.id.disableAutoSelect()}catch(e){};step(1)};
-   const s=ses.get();
-   if(s&&s.tok&&s.exp>Date.now()+120000){user=s.user;tok=s.tok;exp=s.exp;window.__authToken=tok;if(await checkAccess()){enter();return}}
-   if(s&&s.user&&user){step(2);return}
-   step(1);
+   $('authGate').hidden=false;
+   try{
+     const configResponse=await fetch('/api/config',{cache:'no-store'});
+     const config=configResponse.ok?await configResponse.json():{};
+     clientId=config.googleClientId||'';
+     if(!clientId){showGate();showError('Google sign-in is not configured. Set GOOGLE_CLIENT_ID in the Cloudflare environment.');return}
+     await loadGis();
+     google.accounts.id.initialize({client_id:clientId,callback:onCredential,auto_select:false,cancel_on_tap_outside:true,itp_support:true,use_fedcm_for_prompt:true,use_fedcm_for_button:true});
+     const sessionResponse=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
+     if(sessionResponse.ok){const data=await sessionResponse.json();await enter(data.user);return}
+     showGate();
+     if(sessionResponse.status!==401){const data=await sessionResponse.json().catch(()=>({}));showError(data.error||'Could not check your sign-in.')}
+   }catch(error){showGate();showError('Google sign-in could not load. Check your connection and refresh.')}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
 <script>
-/* Standalone demo mode: runs when the page is NOT inside claude.ai.
-   Data lives in the visitor's own browser (localStorage); AI replies come from /api/chat if configured. */
+/* Cloudflare Pages Functions and D1 data adapter. No browser storage. */
 (()=>{
- if(window.claude)return;
- const BASE=1796356230000, KEY='aar-demo-v1';
- const SEED={"config/profile": {"name": "Vetri Academy (sample)", "city": "Coimbatore – Gandhipuram, RS Puram", "phone": "", "slots": "Mon–Sat, 10am–6pm; Sunday 10am–1pm", "faq": "Separate hostel for boys and girls near the Gandhipuram campus.\nFee can be paid in up to 3 instalments.\nScholarship test every 2nd Sunday; fee concession depends on score.\nClasses offered in English and Tamil medium.\nWeekly tests with printed study material.", "courses": [{"name": "NEET Long Term (Repeaters)", "exam": "NEET", "fee": 95000, "batch": "June 2027"}, {"name": "NEET + Class 12 Integrated", "exam": "NEET", "fee": 120000, "batch": "May 2027"}, {"name": "JEE Main Crash Course", "exam": "JEE", "fee": 35000, "batch": "January 2027"}, {"name": "UPSC Prelims Foundation", "exam": "UPSC", "fee": 60000, "batch": "February 2027"}], "updatedAt": 1796356230000}, "leads/s1": {"name": "Karthik R", "phone": "9876500011", "course": "NEET Long Term (Repeaters)", "exam": "NEET", "classStage": "Repeater", "examYear": "2027", "mode": "", "city": "Coimbatore", "source": "Meta ad form", "stage": "qualified", "lang": "tg", "intent": {"fees": true}, "messages": [{"dir": "in", "t": "NEET repeater batch fees evlo?", "at": 1796248230000}, {"dir": "out", "t": "NEET Long Term (Repeaters) fees ₹95,000, 3 instalments la pay pannalam. Student per enna?", "at": 1796248590000, "by": "AI assistant"}, {"dir": "in", "t": "Karthik. 9876500011", "at": 1796250030000}], "fee": {"total": 0, "paid": 0, "payments": []}, "notes": "", "fuLog": [], "createdAt": 1796244630000, "lastIn": 1796248230000, "lastOut": 1796248590000, "sample": true, "firstReplySec": 4, "updatedAt": 1796356230000}, "leads/s2": {"name": "Divya M", "phone": "9876500022", "course": "NEET + Class 12 Integrated", "exam": "NEET", "classStage": "12th", "examYear": "2027", "mode": "", "city": "Coimbatore", "source": "WhatsApp", "stage": "booked", "lang": "en", "intent": {"counselling": true}, "messages": [{"dir": "in", "t": "Hi, I want to know about NEET coaching with 12th", "at": 1796176230000}, {"dir": "out", "t": "We have a NEET + Class 12 Integrated programme starting May 2027. May I know the student's name?", "at": 1796176230000, "by": "AI assistant"}, {"dir": "in", "t": "Divya. Can we visit tomorrow?", "at": 1796338230000}], "fee": {"total": 0, "paid": 0, "payments": []}, "notes": "", "fuLog": [], "createdAt": 1796176230000, "lastIn": 1796338230000, "lastOut": 1796338230000, "sample": true, "firstReplySec": 4, "updatedAt": 1796356230000, "counselAt": 1796383830000}, "leads/s3": {"name": "Arun Prakash", "phone": "9876500033", "course": "JEE Main Crash Course", "exam": "JEE", "classStage": "12th", "examYear": "2027", "mode": "", "city": "Coimbatore", "source": "Website chat", "stage": "counselled", "lang": "en", "intent": {"fees": true, "counselling": true}, "messages": [{"dir": "in", "t": "Is there a JEE crash course?", "at": 1795924230000}, {"dir": "out", "t": "Yes, our JEE Main Crash Course starts January 2027. Which class is the student in?", "at": 1795924230000, "by": "AI assistant"}], "fee": {"total": 0, "paid": 0, "payments": []}, "notes": "Father asked about instalments. Comparing with another institute.", "fuLog": [], "createdAt": 1795924230000, "lastIn": 1796140230000, "lastOut": 1796147430000, "sample": true, "firstReplySec": 4, "updatedAt": 1796356230000}, "leads/s4": {"name": "Meena S", "phone": "9876500044", "course": "UPSC Prelims Foundation", "exam": "UPSC", "classStage": "College final year", "examYear": "2028", "mode": "", "city": "Coimbatore", "source": "Instagram", "stage": "admitted", "lang": "ta", "intent": {}, "messages": [{"dir": "in", "t": "UPSC பயிற்சி எப்போது தொடங்கும்?", "at": 1795636230000}, {"dir": "out", "t": "UPSC Prelims Foundation பேட்ச் பிப்ரவரி 2027 இல் தொடங்குகிறது. மாணவரின் பெயர் என்ன?", "at": 1795636230000, "by": "AI assistant"}], "fee": {"total": 60000, "paid": 20000, "payments": [{"amt": 20000, "at": 1796068230000}]}, "notes": "", "fuLog": [], "createdAt": 1795636230000, "lastIn": 1796068230000, "lastOut": 1796068230000, "sample": true, "firstReplySec": 4, "updatedAt": 1796356230000}, "leads/s5": {"name": "", "phone": "", "course": "", "exam": "NEET", "classStage": "", "examYear": "", "mode": "", "city": "Coimbatore", "source": "Website chat", "stage": "new", "lang": "en", "intent": {"fees": true}, "messages": [{"dir": "in", "t": "what is the fee for neet coaching", "at": 1796349030000}], "fee": {"total": 0, "paid": 0, "payments": []}, "notes": "", "fuLog": [], "createdAt": 1796349030000, "lastIn": 1796349030000, "lastOut": 0, "sample": true, "firstReplySec": 4, "updatedAt": 1796356230000}, "leads/s6": {"name": "Sanjay V", "phone": "9876500066", "course": "NEET Long Term (Repeaters)", "exam": "NEET", "classStage": "Repeater", "examYear": "2027", "mode": "", "city": "Coimbatore", "source": "Google ad", "stage": "paid", "lang": "en", "intent": {}, "messages": [], "fee": {"total": 95000, "paid": 95000, "payments": [{"amt": 50000, "at": 1795096230000}, {"amt": 45000, "at": 1795276230000}]}, "notes": "", "fuLog": [], "createdAt": 1794916230000, "lastIn": 1795276230000, "lastOut": 1795276230000, "sample": true, "firstReplySec": 4, "updatedAt": 1796356230000}};
- const shift=d=>{const dt=Date.now()-BASE;const f=o=>{for(const k in o){const v=o[k];
-   if(typeof v==='number'&&/^(createdAt|lastIn|lastOut|updatedAt|counselAt|at)$/.test(k)&&v>1e12)o[k]=v+dt;else if(v&&typeof v==='object')f(v)}};const c=JSON.parse(JSON.stringify(d));f(c);return c};
- let store=null,KEYU=KEY;
- const save=()=>{if(window.__drive)return window.__drive.save(store);try{localStorage.setItem(KEYU,JSON.stringify(store))}catch(e){}};
- const load=async()=>{if(window.__drive){let d;try{d=await window.__drive.load()}catch(e){window.__drive.fail(e);return false}store=d||shift(SEED);if(!d)save();return true}
-   KEYU=KEY+(window.__authUser?':'+window.__authUser.id:'');try{store=JSON.parse(localStorage.getItem(KEYU)||'null')}catch(e){}if(!store)store=shift(SEED);save()};
- const subs=new Set();const fire=()=>setTimeout(()=>subs.forEach(f=>f()),0);
- const snap=(id,d)=>({id,exists:!!d,data:()=>d,metadata:{fromCache:false,hasPendingWrites:false}});
- const rid=()=>Math.random().toString(36).slice(2,12);
- const docRef=path=>({id:path.split('/').pop(),path,
-   get:async()=>snap(path.split('/').pop(),store[path]),
-   set:async d=>{store[path]=JSON.parse(JSON.stringify(d));save();fire()},
-   update:async d=>{store[path]={...store[path],...d};save();fire()},
-   delete:async()=>{delete store[path];save();fire()},
-   onSnapshot(n){const f=()=>n(snap(path.split('/').pop(),store[path]));subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}});
- const colRef=path=>({path,doc:id=>docRef(path+'/'+(id||rid())),
-   add:async d=>{const r=docRef(path+'/'+rid());await r.set(d);return r},
-   onSnapshot(n){const f=()=>{const docs=Object.keys(store).filter(k=>k.startsWith(path+'/')&&k.split('/').length===path.split('/').length+1).map(k=>snap(k.split('/').pop(),store[k]));n({docs,size:docs.length,empty:!docs.length,docChanges:()=>[],metadata:{fromCache:false}})};subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}});
- const db={doc:docRef,collection:colRef};
- async function ask(prompt,json){const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json',...(window.__authToken?{authorization:'Bearer '+window.__authToken}:{})},body:JSON.stringify({prompt:String(prompt).slice(0,24000),json})});
-   if(!r.ok)throw{code:r.status===429?'rate_limited':'unavailable',message:'AI service unavailable ('+r.status+')'};return (await r.json()).text||''}
- const sample=async(input,opts)=>({text:await ask(typeof input==='string'?input:input.map(m=>m.content).join('\n\n'),false),truncated:false});
- sample.json=async(input)=>{try{const t=await ask(input,true);const m=t.match(/\{[\s\S]*\}/);return m?JSON.parse(m[0]):null}catch(e){return null}};
- let aiOk=null;
- window.claude={use:async n=>{
-   if(n==='db'){await (window.__authReady||Promise.resolve());if(!store){const ok=await load();if(ok===false)return null}return db}
-   if(n==='sample'){if(aiOk===null){try{const r=await fetch('/api/chat',{method:'GET'});aiOk=r.ok&&(await r.json()).ready===true}catch(e){aiOk=false}}return aiOk?sample:null}
-   return null}};
- window.__demoReset=()=>{try{localStorage.removeItem(KEYU)}catch(e){};location.reload()};
- document.addEventListener('DOMContentLoaded',()=>{const c=document.getElementById('conn');if(!c)return;
-   const b=document.createElement('button');b.id='demoReset';b.textContent='Reset demo';b.style.cssText='min-height:28px;padding:3px 12px;font-size:12px;margin-left:8px';b.onclick=window.__demoReset;c.after(b);
-   const t=document.createElement('div');t.id='demoNote';t.textContent='Demo: changes are saved only in this browser.';t.style.cssText='text-align:center;font-size:12px;color:var(--mute);padding:8px 16px 0';document.querySelector('main')?.prepend(t)});
+ const leadListeners=new Map(),profileListeners=new Map();
+ let allLeads=[],nextCursor=null,hasMore=false,refreshing=false,pollTimer=null,profileTimer=null,searchTerm='',searchTimer=null,firstFingerprint='',statsCache=new Map();
+ const invalidateStats=()=>{statsCache.clear();window.dispatchEvent(new Event('admission-data-changed'))};
+ async function api(path,options={}){
+   const response=await fetch(path,{...options,credentials:'same-origin',cache:options.method?'no-store':(options.cache||'no-store'),headers:{...(options.body?{'content-type':'application/json'}:{}),...(options.headers||{})}});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok){if(response.status===401&&!path.startsWith('/api/auth/'))location.reload();throw{code:response.status===429?'rate_limited':'http',status:response.status,message:data.error||('Request failed ('+response.status+')')}}
+   return data;
+ }
+ const snapshot=(id,value)=>({id,exists:value!=null,data:()=>value,metadata:{fromCache:false,hasPendingWrites:false}});
+ const notifyLeads=()=>{const value={docs:allLeads.map(lead=>snapshot(lead.id,lead)),size:allLeads.length,empty:!allLeads.length,docChanges:()=>[],metadata:{fromCache:false}};
+   leadListeners.forEach((onError,callback)=>callback(value))};
+ async function refreshLeads(){
+   if(refreshing)return;refreshing=true;
+   try{
+     const page=await api('/api/leads?limit=100&q='+encodeURIComponent(searchTerm));
+     const fingerprint=(page.items||[]).map(lead=>lead.id+':'+lead.updatedAt).join(',');
+     if(fingerprint!==firstFingerprint){firstFingerprint=fingerprint;invalidateStats();window.dispatchEvent(new Event('admission-data-changed'))}
+     const seen=new Set((page.items||[]).map(lead=>lead.id));
+     const older=allLeads.filter(lead=>!seen.has(lead.id));
+     allLeads=[...(page.items||[]),...older];nextCursor=page.nextCursor;hasMore=!!nextCursor;notifyLeads();
+   }catch(error){leadListeners.forEach(onError=>onError(error))}
+   finally{refreshing=false}
+ }
+ async function loadMoreLeads(){
+   if(!nextCursor)return;
+   const page=await api('/api/leads?limit=100&q='+encodeURIComponent(searchTerm)+'&cursor='+encodeURIComponent(nextCursor));
+   const existing=new Set(allLeads.map(lead=>lead.id));
+   allLeads=allLeads.concat((page.items||[]).filter(lead=>!existing.has(lead.id)));
+   nextCursor=page.nextCursor;hasMore=!!nextCursor;notifyLeads();
+ }
+ async function fetchAllLeads(){
+   const items=[];let cursor='';
+   do{const page=await api('/api/leads?limit=100'+(cursor?'&cursor='+encodeURIComponent(cursor):''));items.push(...(page.items||[]));cursor=page.nextCursor||''}while(cursor);
+   return items;
+ }
+ async function getStats(days){
+   const key=String(days),cached=statsCache.get(key);
+   if(cached&&Date.now()-cached.at<30000)return cached.value;
+   const value=await api('/api/leads/stats?days='+encodeURIComponent(key));statsCache.set(key,{at:Date.now(),value});return value;
+ }
+ async function refreshProfile(){
+   try{const response=await api('/api/settings/profile');const value=response.profile;
+     profileListeners.forEach((onError,callback)=>callback(snapshot('profile',value)))}
+   catch(error){profileListeners.forEach(onError=>onError(error))}
+ }
+ const docRef=path=>({
+   id:path.split('/').pop(),path,
+   get:async()=>path==='config/profile'?snapshot('profile',(await api('/api/settings/profile')).profile):snapshot(path.split('/').pop(),(await api('/api/leads/'+encodeURIComponent(path.split('/').pop()))).lead),
+   set:async value=>{
+     if(path==='config/profile')await api('/api/settings/profile',{method:'PUT',body:JSON.stringify({profile:value})});
+     else await api('/api/leads/'+encodeURIComponent(path.split('/').pop()),{method:'PUT',body:JSON.stringify(value)});
+     invalidateStats();await refreshLeads();return true;
+   },
+   update:async value=>{
+     if(path==='config/profile'){
+       const current=(await api('/api/settings/profile')).profile||{};
+       await api('/api/settings/profile',{method:'PUT',body:JSON.stringify({profile:{...current,...value}})});
+     }else await api('/api/leads/'+encodeURIComponent(path.split('/').pop()),{method:'PATCH',body:JSON.stringify(value)});
+     invalidateStats();await refreshLeads();return true;
+   },
+   delete:async()=>{await api('/api/leads/'+encodeURIComponent(path.split('/').pop()),{method:'DELETE'});invalidateStats();allLeads=allLeads.filter(lead=>lead.id!==path.split('/').pop());notifyLeads()},
+   onSnapshot(callback,onError=error=>callback(null,error)){
+     if(path==='config/profile'){profileListeners.set(callback,onError);refreshProfile();if(!profileTimer)profileTimer=setInterval(refreshProfile,60000);return()=>{profileListeners.delete(callback);if(!profileListeners.size){clearInterval(profileTimer);profileTimer=null}}}
+     return()=>{};
+   }
+ });
+ const db={
+   doc:docRef,
+   collection:path=>({
+     path,doc:id=>docRef(path+'/'+(id||crypto.randomUUID())),
+     add:async value=>{const result=await api('/api/leads',{method:'POST',body:JSON.stringify({lead:value})});invalidateStats();return docRef(path+'/'+result.id)},
+     onSnapshot(callback,onError=error=>callback(null,error)){
+       leadListeners.set(callback,onError);refreshLeads();if(!pollTimer)pollTimer=setInterval(refreshLeads,10000);
+       return()=>{leadListeners.delete(callback);if(!leadListeners.size){clearInterval(pollTimer);pollTimer=null}}
+     }
+   })
+ };
+ async function loadSample(){
+   try{const response=await api('/api/chat');if(!response.ready)return null}catch{return null}
+   const ask=async(prompt,json)=>{const response=await api('/api/chat',{method:'POST',body:JSON.stringify({prompt:String(prompt).slice(0,24000),json})});return response.text||''};
+   const sample=async(input)=>({text:await ask(typeof input==='string'?input:input.map(message=>message.content).join('\n\n'),false),truncated:false});
+   sample.json=async input=>{try{const text=await ask(input,true);const match=text.match(/\{[\s\S]*\}/);return match?JSON.parse(match[0]):null}catch{return null}};
+   return sample;
+ }
+ function searchLeads(value){searchTerm=String(value||'').trim();clearTimeout(searchTimer);searchTimer=setTimeout(()=>{allLeads=[];nextCursor=null;hasMore=false;notifyLeads();refreshLeads()},250)}
+ window.admissionData={api,db,loadSample,loadMoreLeads,fetchAllLeads,getStats,searchLeads,get hasMoreLeads(){return hasMore}};
 })();
 </script>
 <script>
@@ -590,6 +573,8 @@ const SL=Object.fromEntries(STAGES);
 const SOURCES=['WhatsApp','Website chat','Instagram','Meta ad form','Google ad','Walk-in','Phone call','Referral','School seminar'];
 const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
+let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
+window.addEventListener('admission-data-changed',()=>{reportData=null;reportLoading=false;reportGeneration++;if(view==='reports')rReports()});
 
 /* ---------- helpers ---------- */
 function toast(t,undo){const e=$('#toast');e.innerHTML='';const sp=document.createElement('span');sp.textContent=t;e.append(sp);
@@ -660,7 +645,8 @@ async function saveLead(id,patch){
   const l=leads.find(x=>x.id===id)||{};const merged={...l,...patch,updatedAt:now()};delete merged.id;
   merged.score=score(merged);
   const i=leads.findIndex(x=>x.id===id),loc={id,...merged};if(i<0)leads.push(loc);else leads[i]=loc;
-  try{await db.collection('leads').doc(id).set(merged)}catch(e){toast(e.code==='quota_exceeded'?'Storage is full: remove old leads.':'Could not save: '+(e.message||e.code))}
+  try{if(i<0)await db.collection('leads').doc(id).set(merged);else await db.collection('leads').doc(id).update({...patch,updatedAt:merged.updatedAt,score:merged.score})}
+  catch(e){toast(e.code==='quota_exceeded'?'Storage is full: remove old leads.':'Could not save: '+(e.message||e.code))}
 }
 function newLead(src){return{name:'',phone:'',course:'',exam:'',classStage:'',examYear:'',mode:'',city:'',source:src,stage:'new',lang:'en',intent:{},messages:[],fee:{total:0,paid:0,payments:[]},notes:'',fuLog:[],createdAt:now(),lastIn:0,lastOut:0}}
 
@@ -700,7 +686,7 @@ function rInbox(){
   const open=leads.filter(l=>l.stage!=='lost'&&l.stage!=='paid').length;
   const wn=leads.filter(waiting).length;
   $('#inboxTitle').innerHTML=leads.length?`${open} open ${open===1?'enquiry':'enquiries'}.<br><span class="grad">${wn?wn+' waiting for a reply.':'Nobody waiting.'}</span>`:'Your admissions desk.';
-  $('#sampleNote').hidden=!leads.some(l=>l.sample);
+  $('#sampleNote').hidden=true;
   $('#leadList').innerHTML=L.length?L.map(l=>{const s=score(l),t=temp(s);return`<div class="row" data-id="${esc(l.id)}" tabindex="0">
     <span class="dot ${t}" title="${t}"></span>
     <div><div class="nm">${esc(l.name||'Unnamed enquiry')}${l.sample?' <span class="small">· sample</span>':''}</div><div class="sub">${esc([l.course||l.exam,l.classStage,l.city].filter(Boolean).join(' · ')||'Course not captured yet')}</div></div>
@@ -708,6 +694,7 @@ function rInbox(){
     <div class="c4 sub">${esc(l.source||'')} · ${ago(l.lastIn||l.createdAt)}</div>
     <div class="c5"><div class="bar"><i class="${t}" style="width:${s}%"></i></div><span class="small">Score ${s}</span></div>
     <div class="qa">${l.phone?`<a href="${esc(waLink(l.phone,''))}" target="_blank" rel="noopener" title="WhatsApp ${esc(l.phone)}">WhatsApp</a>`:'<span class="small">No phone</span>'}${nextStage(l.stage)&&l.stage!=='lost'?`<button data-next="${esc(l.id)}" title="Move to ${SL[nextStage(l.stage)]}">${SHORT[nextStage(l.stage)]} ›</button>`:''}</div></div>`}).join(''):`<div class="empty">${leads.length?'No leads match this filter.':'No enquiries yet. Try the AI enquiry chat, add a lead, or import from your ad form.'}</div>`;
+  $('#btnMore').hidden=!window.admissionData?.hasMoreLeads;
 }
 function rFu(){
   const F=dueFollowups();
@@ -734,24 +721,28 @@ function rBoard(){
     return`<div class="col" data-st="${k}"><h3><span>${t}</span><span class="muted">${L.length}</span></h3>${L.map(l=>`<div class="kc ${temp(score(l))}b" data-id="${esc(l.id)}" tabindex="0" draggable="true"><b>${esc(l.name||'Unnamed')}</b><div class="sub">${esc(l.course||l.exam||'—')} · ${ago(l.lastIn||l.createdAt)}</div>${k==='booked'&&l.counselAt?`<div class="small">${esc(fmtWhen(l.counselAt))}</div>`:''}${(k==='admitted'||k==='paid')&&l.fee?.total?`<div class="small">${inr(l.fee.paid)} of ${inr(l.fee.total)}</div>`:''}<div class="mv">${ORDER.indexOf(k)>0?`<button class="ghost" data-mv="${ORDER[ORDER.indexOf(k)-1]}" aria-label="Move back">‹</button>`:'<span></span>'}${nextStage(k)?`<button class="ghost" data-mv="${nextStage(k)}" aria-label="Move to ${SL[nextStage(k)]}">›</button>`:''}</div></div>`).join('')}</div>`}).join('');
 }
 function rReports(){
-  const days=+$('#period').value;const L=leads.filter(l=>now()-(l.createdAt||0)<days*864e5);
-  const reached=s=>L.filter(l=>STAGES.findIndex(x=>x[0]===l.stage)>=STAGES.findIndex(x=>x[0]===s)&&l.stage!=='lost'||(l.stage==='lost'&&(l.lostFrom&&STAGES.findIndex(x=>x[0]===l.lostFrom)>=STAGES.findIndex(x=>x[0]===s)))).length;
-  const n=L.length,bk=reached('booked'),ad=reached('admitted');
-  const fee=L.reduce((a,l)=>a+(+l.fee?.paid||0),0),pend=L.filter(l=>['admitted','paid'].includes(l.stage)).reduce((a,l)=>a+Math.max(0,(+l.fee?.total||0)-(+l.fee?.paid||0)),0);
-  const fr=L.filter(l=>l.firstReplySec!=null).map(l=>l.firstReplySec);const med=fr.length?fr.sort((a,b)=>a-b)[fr.length>>1]:null;
+  const days=+$('#period').value;
+  if(!reportData||reportDays!==days){
+    if(!reportLoading){reportLoading=true;const generation=++reportGeneration;window.admissionData.getStats(days).then(data=>{if(generation===reportGeneration){reportData=data;reportDays=days}}).catch(error=>{toast('Could not load report: '+(error.message||error.code))}).finally(()=>{if(generation===reportGeneration){reportLoading=false;if(view==='reports')rReports()}})}
+    if(!reportData){$('#repTitle').textContent='Loading reports…';return}
+  }
+  const summary=reportData.summary||{},n=+summary.total||0,bk=+summary.reached_booked||0,ad=+summary.reached_admitted||0;
+  const fee=+summary.fees||0,pend=+summary.pending||0,med=reportData.medianReplySec==null?null:+reportData.medianReplySec;
+  const reached=s=>+summary['reached_'+s]||0;
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   $('#repTitle').innerHTML=n?`${ad} admissions.<br><span class="grad">From ${n} enquiries.</span>`:'Reports';
-  $('#kpis').innerHTML=[[n,'Enquiries',`${leads.filter(waiting).length} waiting for a reply now`,n],[pct(bk,n),'Booked counselling',`${bk} students`,n?Math.round(bk/n*100):null,'pct'],[ad,'Admissions',`${pct(ad,bk)} of counselled bookings`,ad],[inr(fee),'Fees collected',`${inr(pend)} still pending`,fee,'inr'],[med==null?'—':med<60?med+' s':Math.round(med/60)+' min','First reply time','Median, AI chat enquiries']]
+  $('#kpis').innerHTML=[[n,'Enquiries',`${+reportData.waiting||0} waiting for a reply now`,n],[pct(bk,n),'Booked counselling',`${bk} students`,n?Math.round(bk/n*100):null,'pct'],[ad,'Admissions',`${pct(ad,bk)} of counselled bookings`,ad],[inr(fee),'Fees collected',`${inr(pend)} still pending`,fee,'inr'],[med==null?'—':med<60?med+' s':Math.round(med/60)+' min','First reply time','Median, AI chat enquiries']]
     .map(([v,t,s,c,f])=>`<div class="card kpi"><div class="big"${c!=null?` data-count="${c}" data-fmt="${f||''}"`:''}>${esc(v)}</div><b>${t}</b><span class="small">${esc(s)}</span></div>`).join('');
   const steps=[['new','Enquired'],['qualified','Qualified'],['booked','Booked counselling'],['counselled','Attended'],['admitted','Admitted'],['paid','Fee fully paid']];
-  $('#funnel').innerHTML=steps.map(([k,t])=>{const c=reached(k);return`<div class="fr" data-st="${k}" tabindex="0" title="Show these leads"><span class="small">${t}</span><div class="fb" style="width:${n?Math.max(2,c/n*100):0}%"></div><b style="text-align:right">${c}</b></div>`}).join('')+`<p class="small">Lost: ${L.filter(l=>l.stage==='lost').length}. Reasons are recorded on each lead.</p>`;
-  const by={};L.forEach(l=>{const s=l.source||'Other';by[s]=by[s]||{n:0,a:0,f:0};by[s].n++;if(['admitted','paid'].includes(l.stage))by[s].a++;by[s].f+=+l.fee?.paid||0});
-  const rows=Object.entries(by).sort((a,b)=>b[1].a-a[1].a||b[1].n-a[1].n);
-  $('#bySrc').innerHTML=`<thead><tr><th>Source</th><th class="r">Enquiries</th><th class="r">Admitted</th><th class="r">Rate</th><th class="r">Fees</th></tr></thead><tbody>${rows.map(([s,v])=>`<tr data-src="${esc(s)}" tabindex="0"><td>${esc(s)}</td><td class="r">${v.n}</td><td class="r">${v.a}</td><td class="r">${pct(v.a,v.n)}</td><td class="r">${inr(v.f)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No enquiries in this period.</td></tr>'}</tbody>`;
+  $('#funnel').innerHTML=steps.map(([k,t])=>{const c=reached(k);return`<div class="fr" data-st="${k}" tabindex="0" title="Show these leads"><span class="small">${t}</span><div class="fb" style="width:${n?Math.max(2,c/n*100):0}%"></div><b style="text-align:right">${c}</b></div>`}).join('')+`<p class="small">Lost: ${+summary.lost||0}. Reasons are recorded on each lead.</p>`;
+  const rows=reportData.sources||[];
+  $('#bySrc').innerHTML=`<thead><tr><th>Source</th><th class="r">Enquiries</th><th class="r">Admitted</th><th class="r">Rate</th><th class="r">Fees</th></tr></thead><tbody>${rows.map(v=>`<tr data-src="${esc(v.source)}" tabindex="0"><td>${esc(v.source)}</td><td class="r">${v.count}</td><td class="r">${v.admitted}</td><td class="r">${pct(v.admitted,v.count)}</td><td class="r">${inr(v.fees)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No enquiries in this period.</td></tr>'}</tbody>`;
 }
 
 /* ---------- lead drawer ---------- */
-function openLead(id){cur=id;$('#scrim').hidden=false;$('#drawer').hidden=false;rDrawer();countUp($('#drawer'))}
+async function openLead(id){cur=id;$('#scrim').hidden=false;$('#drawer').hidden=false;rDrawer();countUp($('#drawer'));
+  try{const snap=await db.collection('leads').doc(id).get();if(cur!==id||!snap.exists)return;const i=leads.findIndex(x=>x.id===id);if(i>=0)leads[i]={...leads[i],...snap.data()};rDrawer();countUp($('#drawer'))}
+  catch(e){toast('Could not load conversation: '+(e.message||e.code))}}
 function closeLead(){cur=null;$('#scrim').hidden=true;$('#drawer').hidden=true}
 function rDrawer(){
   const l=leads.find(x=>x.id===cur);if(!l){closeLead();return}
@@ -863,10 +854,12 @@ function rChat(){
 async function chatSend(t){
   if(busy||!db)return;busy=true;
   let l=leads.find(x=>x.id===chatId);
+  const isNew=!l;
   if(!l){const ref=db.collection('leads').doc();chatId=ref.id;l={id:chatId,...newLead($('#chSrc').value)};}
+  else try{const snap=await db.collection('leads').doc(chatId).get();if(snap.exists)l=snap.data()}catch(e){}
   const msgs=(l.messages||[]).concat({dir:'in',t,at:now()});
   const dl=detectLang(t);l={...l,messages:msgs,lastIn:now(),lang:dl!=='en'?dl:(l.lang||'en')};
-  await saveLead(chatId,{...l});render();
+  await saveLead(chatId,isNew?l:{messages:msgs,lastIn:l.lastIn,lang:l.lang});render();
   try{
     const r=await assistant(l,t);const f={};for(const[k,v]of Object.entries(r.fields||{}))if(v&&String(v).trim())f[k]=String(v).trim().slice(0,80);
     const cur2=leads.find(x=>x.id===chatId)||l;
@@ -919,7 +912,7 @@ window.addEventListener('hashchange',route);
 $('#tiles').onclick=e=>{const b=e.target.closest('[data-tile]');if(!b)return;const k=b.dataset.tile;if(k==='fu'){location.hash='#followups';return}filter=filter===k?'all':k;rInbox()};
 document.addEventListener('pointerdown',e=>{if(calm)return;const b=e.target.closest('button,a.btn,.qa a');if(!b)return;const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height);const sp=document.createElement('span');sp.className='ripple';sp.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;if(getComputedStyle(b).position==='static')b.style.position='relative';b.style.overflow='hidden';b.append(sp);setTimeout(()=>sp.remove(),550)});
 $('#filters').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;rInbox()}};
-$('#q').oninput=rInbox;
+$('#q').oninput=()=>{rInbox();window.admissionData.searchLeads($('#q').value)};
 const openFrom=e=>{if(e.target.closest('.qa a,.mv'))return;const nx=e.target.closest('[data-next]');if(nx){const l=leads.find(x=>x.id===nx.dataset.next);if(l)moveStage(l.id,nextStage(l.stage));return}
   const r=e.target.closest('[data-id]');if(r)openLead(r.dataset.id)};
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(b){e.stopPropagation();moveStage(b.closest('.kc').dataset.id,b.dataset.mv)}},true);
@@ -951,20 +944,22 @@ $('#btnBrain').onclick=async()=>{const t=$('#siteText').value.trim();if(!t)retur
   try{const r=await sample.json(`Extract a coaching institute profile from this website text. Only use facts stated in the text; leave unknown fields "" or fee 0. Return JSON {"name":string,"city":string,"phone":string,"slots":string,"courses":[{"name":string,"exam":string,"fee":number,"batch":string}],"faq":string} where faq is short factual lines (hostel, scholarships, timings, instalments, material, results only if stated).\n\nTEXT:\n${t.slice(0,12000)}`,{modelTier:'default',cache:false});
     const cur3=readSetup();fillSetup({...cur3,...Object.fromEntries(Object.entries(r||{}).filter(([k,v])=>v&&(!Array.isArray(v)||v.length)))});$('#brainMsg').textContent='Filled. Check the fields, then Save setup.'}
   catch(e){$('#brainMsg').textContent='Could not read it: '+(e.message||e.code)}};
-$('#btnClearSample').onclick=()=>{const S=leads.filter(l=>l.sample);if(!S.length)return toast('No sample leads');ask(`Remove ${S.length} sample leads? This cannot be undone.`,'Remove',async()=>{for(const l of S)await db.collection('leads').doc(l.id).delete();toast('Sample leads removed')})};
-$('#btnCsv').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=['Name,Phone,Course,Exam,Class,Source,Stage,Score,Fee total,Fee paid,Created'].concat(leads.map(l=>[l.name,l.phone,l.course,l.exam,l.classStage,l.source,SL[l.stage],score(l),l.fee?.total||0,l.fee?.paid||0,new Date(l.createdAt).toLocaleDateString('en-IN')].map(q).join(','))).join('\n');
-  try{await navigator.clipboard.writeText(csv);$('#dataMsg').textContent=leads.length+' leads copied. Paste into Excel or Sheets.'}catch(e){$('#dataMsg').textContent='Copy was blocked by the browser.'}};
+$('#btnClearSample').onclick=()=>toast('This company database has no sample leads.');
+$('#btnMore').onclick=async()=>{const b=$('#btnMore');b.disabled=true;try{await window.admissionData.loadMoreLeads()}catch(e){toast('Could not load older leads: '+(e.message||e.code))}finally{b.disabled=false;b.hidden=!window.admissionData.hasMoreLeads}};
+$('#btnCsv').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';$('#dataMsg').textContent='Loading leads…';
+  try{const all=await window.admissionData.fetchAllLeads();const csv=['Name,Phone,Course,Exam,Class,Source,Stage,Score,Fee total,Fee paid,Created'].concat(all.map(l=>[l.name,l.phone,l.course,l.exam,l.classStage,l.source,SL[l.stage],score(l),l.fee?.total||0,l.fee?.paid||0,new Date(l.createdAt).toLocaleDateString('en-IN')].map(q).join(','))).join('\n');await navigator.clipboard.writeText(csv);$('#dataMsg').textContent=all.length+' leads copied. Paste into Excel or Sheets.'}catch(e){$('#dataMsg').textContent='Copy was blocked or the leads could not be loaded.'}};
 
 /* ---------- boot ---------- */
 route();
 (async()=>{
-  try{sample=await claude.use('sample')}catch(e){sample=null}
-  try{db=await claude.use('db')}catch(e){db=null}
-  if(!db){$('#conn').textContent='Sign in to claude.ai to use the shared lead database';$('#leadList').innerHTML='<div class="empty">The lead database is not available in this view. Open the app from claude.ai while signed in.</div>';return}
+  await window.__authReady;
+  sample=await window.admissionData.loadSample();
+  db=window.admissionData.db;
+  if(!db){$('#conn').textContent='Database unavailable';$('#leadList').innerHTML='<div class="empty">The company database is not available. Check the D1 binding.</div>';return}
   const timer=setTimeout(()=>{$('#conn').textContent='Still connecting: data may be out of date'},10000);
   db.doc('config/profile').onSnapshot(s=>{profile=s.exists?s.data():null;if(view!=='setup'||!$('#pName').value)fillSetup(profile);render()},e=>toast('Profile error: '+e.code));
   db.collection('leads').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);$('#conn').textContent='Live';$('#conn').classList.add('live')}
-    leads=s.docs.map(d=>({id:d.id,...d.data()}));render();if(cur)rDrawer()},e=>{clearTimeout(timer);$('#conn').textContent='Database error: '+e.code});
+    leads=s.docs.map(d=>({id:d.id,...d.data()}));render();if(cur){db.collection('leads').doc(cur).get().then(detail=>{if(detail.exists&&cur===detail.id){const i=leads.findIndex(l=>l.id===cur);if(i>=0)leads[i]={...leads[i],...detail.data()};rDrawer()}}).catch(()=>{})}},e=>{clearTimeout(timer);$('#conn').textContent='Database error: '+e.message});
   setInterval(()=>{if(!busy&&$('#drawer').hidden)render()},60000);
 })();
 }
