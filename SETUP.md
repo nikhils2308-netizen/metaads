@@ -11,7 +11,7 @@ A single-company lead manager for admissions teams. It stores leads and conversa
 - Google Ads lead form webhook: `https://ai-admission-recovery.pages.dev/api/webhooks/google-ads`
 - Website form endpoint: `https://ai-admission-recovery.pages.dev/api/webhooks/website`
 
-The Worker Cron Trigger is configured every 30 minutes. Pages itself does not run Cron Triggers, so `backup-worker/` is deployed as a small companion Worker using the same D1 database.
+The companion Worker runs a Meta lead backup every 30 minutes and refreshes Analytics and Ads snapshots every 3 hours. Pages itself does not run Cron Triggers, so `backup-worker/` uses the same D1 database.
 
 ## 1. Create the D1 database and deploy Pages
 
@@ -129,18 +129,20 @@ In [Meta for Developers](https://developers.facebook.com/):
    [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
    ```
 
-   Store the result as a Cloudflare **Secret** named `TOKEN_ENC_KEY`. Set the same key as a secret on the backup Worker. Meta user and Page tokens are encrypted with AES-GCM before they are written to D1; token values are not sent back to the browser. Keep the key backed up securely because losing it makes stored tokens unreadable. Do not change it without reconnecting Meta.
+   Store the result as a Cloudflare **Secret** named `TOKEN_ENC_KEY`. Set the same key as a secret on the backup Worker. The selected Page token is encrypted with AES-GCM before it is written to D1; the System User token stays only in Cloudflare environment secrets and is never sent to the browser. Keep the key backed up securely because losing it makes the stored Page token unreadable. Do not change it without reconnecting Meta.
 
 4. Connect the company Facebook Page to the business and link the professional (Business or Creator) Instagram account to that Page in Meta Business Suite. In Instagram’s **Settings → Messages and story replies → Message controls → Connected tools**, enable connected-tool access if Meta presents that setting.
 5. Sign into the app with an email in both `ALLOWED_EMAILS` and `ADMIN_EMAILS`, open **Connect Meta**, refresh assets, and select the Page, its linked Instagram account, and the ad account. The Page access token is encrypted in D1 with `TOKEN_ENC_KEY`; the System User token remains in Cloudflare only. Review the health check for token validity, permissions, webhook subscription, and sync times.
-6. In the Meta app’s **Webhooks**, configure the callback `https://YOUR-SITE/api/webhooks/meta`, enter the same `META_VERIFY_TOKEN`, subscribe Page fields `leadgen` and `messages` (optionally `messaging_postbacks`), and subscribe the app to the Page. Meta POST events are checked against `X-Hub-Signature-256` with `META_APP_SECRET`. The **Subscribe webhooks** button subscribes the selected Page to all three fields.
-7. Set `META_API_VERSION` to a version currently supported by Meta; Pages Functions and the scheduled Worker use the same value. Facebook Login for Business is disabled by default. To enable the retained multi-business login flow, set `FEATURE_FB_LOGIN=true` and configure `META_APP_ID` and `META_LOGIN_CONFIG_ID`.
+6. In the Meta app’s **Webhooks**, configure the callback `https://ai-admission-recovery.pages.dev/api/webhooks/meta`, enter the same `META_VERIFY_TOKEN`, subscribe Page fields `leadgen` and `messages` (optionally `messaging_postbacks`), and subscribe the app to the Page. Also subscribe the Instagram object to `messages`. Meta POST events are checked against `X-Hub-Signature-256` with `META_APP_SECRET`. The **Subscribe webhooks** button subscribes the selected Page to all three Page fields.
+7. Set `META_API_VERSION` to a version currently supported by Meta; Pages Functions and the scheduled Worker use the same value. Facebook Login for Business is disabled by default. To enable the retained multi-business login flow later, set `FEATURE_FB_LOGIN=true` and configure `META_APP_ID` and `META_LOGIN_CONFIG_ID`.
+
+8. Add the production URLs in the Meta app dashboard: set **Privacy Policy URL** to `https://ai-admission-recovery.pages.dev/privacy/`, **Data Deletion Request URL** to `https://ai-admission-recovery.pages.dev/api/data-deletion`, and the Page webhook callback to `https://ai-admission-recovery.pages.dev/api/webhooks/meta`. These use the same production hostname as Pages; replace it everywhere if the Pages overview shows a different canonical hostname. Meta requires a privacy policy and data-deletion URL/callback before publishing an app. The signed deletion callback removes Messenger/Instagram conversation records matching the Meta user ID in the signed request; it does not erase other students’ records or company-wide analytics, ad reports, or integration settings. The returned status URL is `https://ai-admission-recovery.pages.dev/data-deletion/?code=...`.
 
 Test lead forms with Meta’s **Lead Ads Testing Tool** and the webhook test button. Confirm the lead’s `ad_id`, `form_id`, campaign and fields appear, and repeated webhook delivery does not create duplicates. Send a Facebook Page message and an Instagram DM from a separate test account and confirm each appears as an inbox lead.
 
 Messenger and Instagram replies use Meta’s Send API only while the student’s last inbound message is less than 24 hours old. The UI disables sending after that window and the server enforces the same limit. WhatsApp remains a `wa.me` click-to-chat link and is not connected to the WhatsApp Cloud API.
 
-## 6. Deploy the 30-minute Meta backup Worker
+## 6. Deploy the Meta sync Worker
 
 Pages cannot run a Cron Trigger. This companion Worker reads recent leads from the selected Page’s lead forms every 30 minutes and writes only leads not already in D1. It overlaps its watermark by two hours so delayed webhook/API delivery is retried safely.
 
@@ -149,9 +151,10 @@ After replacing the database ID in `backup-worker/wrangler.toml`, deploy from th
 ```sh
 npx wrangler deploy --config backup-worker/wrangler.toml
 npx wrangler secret put TOKEN_ENC_KEY --config backup-worker/wrangler.toml
+npx wrangler secret put META_SYSTEM_TOKEN --config backup-worker/wrangler.toml
 ```
 
-Paste the same encryption key stored for Pages when prompted. In the Worker’s **Settings → Variables**, set `META_API_VERSION` to the same version as Pages. The Worker reads the selected Page ID and decrypts its Page token from the same D1 `meta_connection` setting; no Page token or ID is copied into Worker variables. Confirm **Triggers → Cron Triggers** shows `*/30 * * * *` (lead backup) and `0 */3 * * *` (Analytics). Check Worker logs for `meta_backup_complete`; logs include counts only, not lead details. Its first run looks back seven days. Webhooks remain the real-time path.
+Paste the same encryption key stored for Pages and the company System User token when prompted. In the Worker’s **Settings → Variables**, set `META_API_VERSION` to the same currently supported version as Pages. The Worker reads the selected Page ID and decrypts its Page token from the same D1 `meta_connection` setting; it needs the System User token to read Ads Insights. Confirm **Triggers → Cron Triggers** shows `*/30 * * * *` (lead backup) and `0 */3 * * *` (Analytics and Ads). Check Worker logs for count-only sync results and errors; they must never include tokens or lead details. The lead backup’s first run looks back seven days. Webhooks remain the real-time lead path.
 
 ## 8. Test the whole app
 
@@ -160,9 +163,12 @@ Paste the same encryption key stored for Pages when prompted. In the Worker’s 
 3. Send test submissions through the Website endpoint and Google Ads lead form webhook; check source, name, phone, email and duplicate handling.
 4. Use Meta’s lead form testing tool to create a test lead and confirm source, ad/form IDs and campaign are stored.
 5. Send a Facebook Page message and an Instagram DM from a separate account; confirm each appears in the drawer and send a reply before 24 hours elapse. Confirm the UI/server refuse an expired reply.
-6. Check the Meta backup Worker’s first run and scheduled logs. A webhook-delivered lead should be skipped by the backup rather than duplicated.
-7. Sign in as a non-admin email and confirm **Connect Meta** is hidden and its API returns 403. Sign in as an admin and confirm it appears.
-8. Confirm no secret was added to Git: `git status --short` should not list `.dev.vars`.
+6. Open **Analytics**, run **Refresh**, and confirm recent Instagram media, account metrics, Facebook post metrics, the views chart, and a sortable posts table appear. Unsupported metrics should remain blank without failing the rest of the snapshot.
+7. Open **Ads**, refresh, and review the 7-, 30-, and 90-day Campaign, Ad set, and Ad reports. Confirm CRM leads/customers use `ad_id`, and the campaign links open Ads Manager. Verify there are no ad creation or editing controls in the portal.
+8. Check both Worker schedules and confirm webhook lead duplicates are skipped. Review **Connect Meta → Recent admin activity** for selection, webhook subscription, and manual refresh actions.
+9. Submit a test lead with Meta’s Lead Ads Testing Tool, send an Instagram DM from another account, check both Analytics and Ads tabs, then submit Meta’s data-deletion test request and open its returned status link.
+10. Sign in as a non-admin email and confirm **Connect Meta** is hidden and its API returns 403. Sign in as an admin and confirm it appears.
+11. Confirm no secret was added to Git: `git status --short` should not list `.dev.vars`.
 
 ## 9. Local secrets and API checks
 
@@ -183,6 +189,8 @@ curl http://127.0.0.1:8788/api/chat
 - [ ] Create D1, replace the placeholder ID in both Wrangler files, apply remote migrations, and bind `DB` to the Pages project.
 - [ ] Deploy Pages and confirm its canonical URL. Current expected URL from this project name: **https://ai-admission-recovery.pages.dev**. Use the actual URL shown in the Cloudflare Pages overview if it differs.
 - [ ] Create the Google Web client and add that exact URL as an authorized JavaScript origin; set `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, and `SESSION_SECRET` in Cloudflare.
-- [ ] Add Website, Google Ads, and Meta webhook secrets and endpoints; connect the Page and linked professional Instagram account; complete Meta App Review as required.
-- [ ] Deploy the backup Worker, set its Page ID and token, and verify the 30-minute Cron Trigger.
-- [ ] Test sign-in, shared D1 updates, each lead source, both inboxes, 24-hour send limits, and backup deduplication.
+- [ ] Set a company System User token, Meta App Secret, verify token, supported Graph API version, and encryption key as Cloudflare secrets/variables. Add the admin email to both `ALLOWED_EMAILS` and `ADMIN_EMAILS`.
+- [ ] In the Meta app, set Privacy Policy URL to `https://ai-admission-recovery.pages.dev/privacy/`, Data Deletion Request URL to `https://ai-admission-recovery.pages.dev/api/data-deletion`, and webhook callback to `https://ai-admission-recovery.pages.dev/api/webhooks/meta`; verify and replace the hostname if Pages assigned another canonical URL.
+- [ ] Deploy the Worker, set the same D1 binding, `META_SYSTEM_TOKEN`, `TOKEN_ENC_KEY`, and `META_API_VERSION`, then verify the 30-minute and 3-hour Cron Triggers.
+- [ ] Connect the company Page/Instagram/ad account; complete Business Verification and App Review for requested Meta permissions.
+- [ ] Test sign-in, shared D1 updates, each lead source, both inboxes, 24-hour send limits, Analytics, Ads read-only links, data deletion, and backup deduplication.

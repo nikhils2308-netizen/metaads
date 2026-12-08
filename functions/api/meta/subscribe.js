@@ -1,5 +1,5 @@
 import { isSameOrigin } from "../../../lib/verify.js";
-import { getMetaConnection, getSelectedMeta, persistMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
+import { getMetaConnection, getSelectedMeta, logMetaActivity, persistMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
 import { graphRequest, json, metaVersion, safeMetaError } from "./_shared.js";
 
 export async function onRequestPost({ request, env }) {
@@ -18,6 +18,7 @@ export async function onRequestPost({ request, env }) {
     record.webhookSubscribedAt = Date.now();
     record.webhookFields = fields.split(",");
     await persistMetaConnection(env.DB, record);
+    await logMetaActivity(env.DB, auth.user, "meta_webhooks_subscribed", connection.page.id);
     return json(200, { ok: true, webhookFields: record.webhookFields, subscribedAt: record.webhookSubscribedAt });
   } catch (error) { return json(502, { error: safeMetaError(error) }); }
 }

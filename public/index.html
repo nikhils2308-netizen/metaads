@@ -388,8 +388,10 @@ td.r,th.r{text-align:right;white-space:nowrap}
     </div>
     <div class="savebar"><button class="pri" id="btnMetaSave">Save selection</button></div>
   </div>
+  <div class="card sect" id="metaActivityCard" hidden><h3>Recent admin activity</h3><div id="metaActivity" class="small">Loading activity…</div></div>
 </section>
 </main>
+<footer class="small" style="max-width:1080px;margin:-72px auto 36px;padding:0 22px;display:flex;gap:18px;justify-content:center"><a href="/privacy/">Privacy</a><a href="/data-deletion/">Data deletion</a></footer>
 
 <style>
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.32);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:20;animation:fade .3s both}
@@ -630,7 +632,7 @@ const SL=Object.fromEntries(STAGES);
 const SOURCES=['WhatsApp','Website chat','Instagram','Meta ad form','Google ad','Walk-in','Phone call','Referral','School seminar'];
 const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
-let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false;
+let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false,metaActivityLoaded=false;
 let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
 let adsData=null,adsLoading=false;
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
@@ -1012,6 +1014,7 @@ function renderMetaBody(){
   const permissionText=health.missingPermissions?.length?`Missing permissions: ${health.missingPermissions.join(', ')}`:'All required permissions granted';
   const statusRows=[`System token: ${health.tokenValid?'valid':'invalid'}`,permissionText,`Page webhooks: ${health.webhookSubscribed?'subscribed':'not subscribed'}`];
   if(health.error)statusRows.push(`Error: ${health.error}`);
+  if(health.permissionsError)statusRows.push(`Permissions: ${health.permissionsError}`);
   if(health.adAccountError)statusRows.push(`Ad accounts: ${health.adAccountError}`);
   if(health.webhookError)statusRows.push(`Webhook check: ${health.webhookError}`);
   statusRows.push(`Last lead sync: ${c.lastLeadSyncAt?new Date(c.lastLeadSyncAt).toLocaleString():'not yet'}`,`Last analytics sync: ${c.lastAnalyticsSyncAt?new Date(c.lastAnalyticsSyncAt).toLocaleString():'not yet'}`,`Last ads sync: ${c.lastAdsSyncAt?new Date(c.lastAdsSyncAt).toLocaleString():'not yet'}`);
@@ -1024,6 +1027,13 @@ function renderMetaBody(){
 }
 function rMeta(){
   if(!window.__authUser?.isAdmin)return;
+  $('#metaActivityCard').hidden=false;
+  if(!metaActivityLoaded){
+    metaActivityLoaded=true;
+    window.admissionData.api('/api/activity?limit=30').then(data=>{
+      $('#metaActivity').innerHTML=(data.items||[]).map(item=>`<div>${esc(new Date(item.at).toLocaleString())} · ${esc(item.actor)} · ${esc(item.action.replaceAll('_',' '))}${item.assetId?` · ${esc(item.assetId)}`:''}</div>`).join('')||'No recorded admin actions yet.';
+    }).catch(error=>{$('#metaActivity').textContent=error.message||'Could not load admin activity';metaActivityLoaded=false});
+  }
   if(!metaData&&!metaLoading){
     metaLoading=true;$('#metaStatus').textContent='Checking connection…';
     window.admissionData.api('/api/meta/config').then(data=>{

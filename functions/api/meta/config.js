@@ -51,10 +51,10 @@ export async function onRequestGet({ request, env }) {
       graphList(version, "me/accounts", { fields: "id,name,access_token,instagram_business_account{id,name,username}", limit: 100, access_token: env.META_SYSTEM_TOKEN }, 500).catch((error) => ({ error })),
       graphList(version, "me/adaccounts", { fields: "id,name,account_id,currency", limit: 100, access_token: env.META_SYSTEM_TOKEN }, 500).catch((error) => ({ error })),
     ]);
-    if (permissionResult?.error) throw permissionResult.error;
-    const permissions = (permissionResult.data || []).filter((item) => item?.status === "granted").map((item) => String(item.permission));
+    const permissions = (permissionResult?.data || []).filter((item) => item?.status === "granted").map((item) => String(item.permission));
     const missingPermissions = REQUIRED.filter((permission) => !permissions.includes(permission));
     response.health = { tokenValid: !!me?.id, permissions, missingPermissions, webhookSubscribed: false, error: "" };
+    if (permissionResult?.error) response.health.permissionsError = `Could not read granted permissions: ${safeMetaError(permissionResult.error)}`;
     if (pageRows?.error) response.health.error = `Could not list Pages: ${safeMetaError(pageRows.error)}`;
     if (adRows?.error) response.health.adAccountError = `Could not list ad accounts: ${safeMetaError(adRows.error)}`;
     response.assets.pages = (Array.isArray(pageRows) ? pageRows : []).filter((page) => page?.id && page?.access_token).map((page) => ({

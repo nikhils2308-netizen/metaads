@@ -1,5 +1,5 @@
 import { isSameOrigin } from "../../../lib/verify.js";
-import { decryptMetaToken, encryptMetaToken, getMetaConnection, metaText, persistMetaConnection, publicMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
+import { decryptMetaToken, encryptMetaToken, getMetaConnection, logMetaActivity, metaText, persistMetaConnection, publicMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
 import { graphList, json, metaVersion, safeMetaError } from "./_shared.js";
 
 export async function onRequestPut({ request, env }) {
@@ -50,6 +50,7 @@ export async function onRequestPut({ request, env }) {
       lastAdsSyncAt: previous?.lastAdsSyncAt || 0,
     };
     await persistMetaConnection(env.DB, record);
+    await logMetaActivity(env.DB, auth.user, "meta_assets_selected", pageId);
     return json(200, { connection: publicMetaConnection(record) });
   } catch (error) { return json(502, { error: safeMetaError(error) }); }
 }

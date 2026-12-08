@@ -1,5 +1,5 @@
 import { isSameOrigin } from "../../../lib/verify.js";
-import { FEATURE_FB_LOGIN, encryptMetaToken, getMetaConnection, metaText, persistMetaConnection, publicMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
+import { FEATURE_FB_LOGIN, encryptMetaToken, getMetaConnection, logMetaActivity, metaText, persistMetaConnection, publicMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
 import { configError, graphGet, graphList, json } from "./_shared.js";
 
 const VERSION = (env) => String(env.META_API_VERSION || "").trim();
@@ -91,6 +91,7 @@ export async function onRequestPost({ request, env }) {
     if (!selectedPage?.instagramAccounts.some((item) => item.id === record.selected.instagramId)) record.selected.instagramId = "";
     if (!adAccounts.some((item) => item.id === record.selected.adAccountId)) record.selected.adAccountId = "";
     await persistMetaConnection(env.DB, record);
+    await logMetaActivity(env.DB, auth.user, "meta_facebook_login_compat_connected");
     return json(200, {
       connection: publicMetaConnection(record),
       assets: {
