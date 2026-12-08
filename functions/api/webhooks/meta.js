@@ -1,4 +1,5 @@
 import { clean, insertExternalLead, json, safeEqual } from "./_shared.js";
+import { saveLead } from "../../../lib/leads.js";
 
 const encoder = new TextEncoder();
 
@@ -57,6 +58,39 @@ async function fetchLeadDetails(leadId, env) {
   };
 }
 
+async function ingestMessage(db, platform, pageId, messageEvent) {
+  const senderId = clean(messageEvent?.sender?.id, 160);
+  const recipientId = clean(messageEvent?.recipient?.id, 160);
+  const message = messageEvent?.message;
+  if (!senderId || !message || message.is_echo || !message.mid) return;
+  const businessId = pageId || recipientId;
+  const userId = senderId === businessId ? recipientId : senderId;
+  if (!userId || userId === businessId) return;
+  const timestamp = Number(messageEvent.timestamp) || Date.now();
+  const text = clean(message.text || (message.attachments?.length ? "[Attachment]" : ""), 10000);
+  if (!text) return;
+  let row = await db.prepare(`SELECT id FROM leads WHERE platform = ? AND platform_user_id = ? AND platform_page_id = ? LIMIT 1`)
+    .bind(platform, userId, businessId).first();
+  const leadId = row?.id || `${platform}:${businessId}:${userId}`.slice(0, 160);
+  if (!row) {
+    await saveLead(db, leadId, {
+      id: leadId, name: `${platform === "instagram" ? "Instagram" : "Messenger"} enquiry`,
+      source: platform === "instagram" ? "Instagram" : "Messenger", stage: "new", score: 0,
+      platform, platformUserId: userId, platformPageId: businessId, externalId: null,
+      createdAt: timestamp, lastIn: timestamp, lastInboundAt: timestamp,
+    });
+  }
+  const messageId = crypto.randomUUID();
+  const result = await db.prepare(`INSERT OR IGNORE INTO messages
+    (id, lead_id, client_key, platform_message_id, dir, text, by, at, platform, status, metadata_json)
+    VALUES (?, ?, ?, ?, 'in', ?, 'Student', ?, ?, 'received', '{}')`)
+    .bind(messageId, leadId, `${platform}:${message.mid}`, clean(message.mid, 240), text, timestamp, platform).run();
+  if (result.meta?.changes) {
+    await db.prepare(`UPDATE leads SET last_in = max(last_in, ?), last_inbound_at = max(last_inbound_at, ?), updated_at = ? WHERE id = ?`)
+      .bind(timestamp, timestamp, Date.now(), leadId).run();
+  }
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const mode = url.searchParams.get("hub.mode");
@@ -77,21 +111,26 @@ export async function onRequestPost({ request, env }) {
   if (!await validSignature(raw, request.headers.get("x-hub-signature-256"), secret)) return json(401, { error: "Invalid Meta webhook signature" });
   let body;
   try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return json(400, { error: "Invalid Meta webhook payload" }); }
-  if (body.object !== "page" || !Array.isArray(body.entry)) return json(200, { ok: true, ignored: true });
+  if (!["page", "instagram"].includes(body.object) || !Array.isArray(body.entry)) return json(200, { ok: true, ignored: true });
   if (!env.META_PAGE_ACCESS_TOKEN) return json(503, { error: "Meta Page access token is not configured" });
   try {
     for (const entry of body.entry) {
+      const businessId = clean(entry.id, 160);
+      if (body.object === "page" && env.META_PAGE_ID && businessId !== String(env.META_PAGE_ID)) continue;
       for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
         if (change.field !== "leadgen") continue;
         const value = change.value || {};
-        const pageId = clean(value.page_id || entry.id, 160);
-        if (env.META_PAGE_ID && pageId !== String(env.META_PAGE_ID)) continue;
+        const pageId = clean(value.page_id || businessId, 160);
         const leadId = clean(value.leadgen_id, 300);
         if (!leadId) continue;
         const lead = await fetchLeadDetails(leadId, env);
+        lead.ad_id ||= clean(value.ad_id, 160);
+        lead.form_id ||= clean(value.form_id, 160);
         lead.platformPageId = pageId;
         await insertExternalLead(env.DB, "meta_lead", leadId, lead);
       }
+      for (const event of Array.isArray(entry.messaging) ? entry.messaging : [])
+        await ingestMessage(env.DB, body.object === "instagram" ? "instagram" : "messenger", businessId, event);
     }
     return json(200, { ok: true });
   } catch {

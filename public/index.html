@@ -771,6 +771,7 @@ function rDrawer(){
      <button id="dFee">Save fees</button></div>
    <div class="card tl"><h3 style="font-size:17px;margin-bottom:10px">Conversation</h3>
      <div class="msgs" style="max-height:340px;border-radius:10px">${(l.messages||[]).map(m=>`<div class="msg ${m.dir}">${esc(m.t)}<small>${esc(m.by||(m.dir==='in'?'Student':'Assistant'))} · ${esc(fmtWhen(m.at))}</small></div>`).join('')||'<span class="muted">No messages logged.</span>'}</div>
+     ${['messenger','instagram'].includes(l.platform)&&l.platformUserId?`<label style="margin-top:10px">Reply in ${l.platform==='instagram'?'Instagram':'Messenger'}<textarea id="metaReply" rows="2" maxlength="2000" placeholder="Write a reply"></textarea></label><div class="acts" style="margin-top:8px"><button class="pri" id="metaSend" ${!l.lastInboundAt||now()-l.lastInboundAt>=HR*24?'disabled':''}>Send reply</button><span class="small">${!l.lastInboundAt||now()-l.lastInboundAt>=HR*24?'24-hour reply window closed':'Replies are available for 24 hours after the student’s last message.'}</span></div>`:''}
      <label style="margin-top:10px">Log a message<input id="dMsg" placeholder="What the student said or what you replied"></label>
      <div class="acts" style="margin-top:8px"><button id="dIn">Student said</button><button id="dOut">We replied</button>${sample?'<button id="dSug">Suggest a reply</button>':''}</div>
      <p class="small" id="dSugOut"></p></div>
@@ -785,6 +786,7 @@ function rDrawer(){
     const p={fee:f};if(tot&&f.paid>=tot&&l.stage==='admitted')p.stage='paid';if(pay&&['new','qualified','booked','counselled'].includes(l.stage))p.stage=tot&&f.paid>=tot?'paid':'admitted';await saveLead(l.id,p);toast('Fees saved')};
   const logm=async dir=>{const t=$('#dMsg').value.trim();if(!t)return;const p={messages:(l.messages||[]).concat({dir,t,at:now(),by:dir==='in'?'Student':'Counsellor'}).slice(-80)};p[dir==='in'?'lastIn':'lastOut']=now();if(dir==='in'&&detectLang(t)!=='en')p.lang=detectLang(t);await saveLead(l.id,p)};
   $('#dIn').onclick=()=>logm('in');$('#dOut').onclick=()=>logm('out');
+  if($('#metaSend'))$('#metaSend').onclick=async()=>{const button=$('#metaSend'),text=$('#metaReply').value.trim();if(!text)return;button.disabled=true;button.textContent='Sending…';try{const result=await window.admissionData.api('/api/messages/send',{method:'POST',body:JSON.stringify({leadId:l.id,text})});l.messages=(l.messages||[]).concat(result.message).slice(-80);l.lastOut=result.message.at;await db.collection('leads').doc(l.id).update({messages:l.messages,lastOut:l.lastOut});toast('Reply sent')}catch(error){toast(error.message||'Could not send reply')}finally{rDrawer()}};
   if($('#dSug'))$('#dSug').onclick=async()=>{$('#dSugOut').textContent='Thinking…';try{const r=await assistant(l,null);$('#dSugOut').textContent='Suggested: '+r.reply;$('#dMsg').value=r.reply}catch(e){$('#dSugOut').textContent='AI unavailable right now.'}};
   $('#dDel').onclick=()=>ask(`Delete ${esc(l.name||'this lead')}? This removes the lead and its conversation and cannot be undone.`,'Delete',async()=>{await db.collection('leads').doc(l.id).delete();closeLead();toast('Lead deleted')});
 }
