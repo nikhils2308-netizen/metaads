@@ -1,0 +1,93 @@
+import { clean, insertExternalLead } from "../functions/api/webhooks/_shared.js";
+import { getSettings, saveSettings } from "../lib/leads.js";
+
+const GRAPH_HOST = "graph.facebook.com";
+const OVERLAP_MS = 2 * 60 * 60 * 1000;
+const MAX_LEADS_PER_RUN = 1000;
+
+async function graphPage(url) {
+  if (url.hostname !== GRAPH_HOST || url.protocol !== "https:") throw new Error("Unexpected Meta Graph pagination URL");
+  const response = await fetch(url, { headers: { accept: "application/json" } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error) throw new Error("Meta Graph API request failed");
+  return data;
+}
+
+function fieldsOf(lead) {
+  const values = {};
+  for (const field of Array.isArray(lead.field_data) ? lead.field_data : []) {
+    const key = clean(field?.name, 100).toLowerCase();
+    const value = Array.isArray(field?.values) ? clean(field.values[0], 500) : "";
+    if (key && value) values[key] = value;
+  }
+  const name = values.full_name || [values.first_name, values.last_name].filter(Boolean).join(" ");
+  const createdAt = Date.parse(lead.created_time || "");
+  return {
+    name: name || values.name || values.email || values.phone_number || "Meta enquiry",
+    phone: values.phone_number || values.phone || "", email: (values.email || "").toLowerCase(),
+    city: values.city || "", course: values.course || values.program || "", exam: values.exam || "",
+    classStage: values.graduation_year || values.class || "", source: "Meta ad form", stage: "new", score: 0,
+    createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
+    ad_id: clean(lead.ad_id, 160), form_id: clean(lead.form_id, 160),
+    campaign: clean(lead.campaign_name || lead.campaign_id, 300),
+    metadata: { campaignId: clean(lead.campaign_id, 160) },
+  };
+}
+
+async function runBackup(env) {
+  if (!env.DB || !env.META_PAGE_ID || !env.META_PAGE_ACCESS_TOKEN) throw new Error("Meta backup configuration is incomplete");
+  const version = clean(env.META_GRAPH_VERSION || "v27.0", 20);
+  const startedAt = Date.now();
+  const checkpoint = await getSettings(env.DB, "meta_backup_watermark");
+  const since = Math.max(0, Number(checkpoint?.timestamp) || startedAt - 7 * 86400000);
+  const token = String(env.META_PAGE_ACCESS_TOKEN);
+
+  const formsUrl = new URL(`https://${GRAPH_HOST}/${version}/${encodeURIComponent(env.META_PAGE_ID)}/leadgen_forms`);
+  formsUrl.searchParams.set("fields", "id");
+  formsUrl.searchParams.set("limit", "100");
+  formsUrl.searchParams.set("access_token", token);
+  let forms = 0;
+  let leadsRead = 0;
+  let inserted = 0;
+  let formsPageUrl = formsUrl;
+  while (formsPageUrl) {
+    const formPage = await graphPage(formsPageUrl);
+    for (const form of formPage.data || []) {
+      const formId = clean(form.id, 160);
+      if (!formId) continue;
+      forms++;
+      const leadsUrl = new URL(`https://${GRAPH_HOST}/${version}/${encodeURIComponent(formId)}/leads`);
+      leadsUrl.searchParams.set("fields", "id,created_time,field_data,ad_id,form_id,campaign_id,campaign_name");
+      leadsUrl.searchParams.set("limit", "100");
+      leadsUrl.searchParams.set("filtering", JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: Math.floor((since - OVERLAP_MS) / 1000) }]));
+      leadsUrl.searchParams.set("access_token", token);
+      let leadsPageUrl = leadsUrl;
+      while (leadsPageUrl) {
+        const page = await graphPage(leadsPageUrl);
+        for (const lead of page.data || []) {
+          leadsRead++;
+          if (leadsRead > MAX_LEADS_PER_RUN) throw new Error("Meta backup batch limit reached; checkpoint left unchanged");
+          const externalId = clean(lead.id, 300);
+          if (!externalId) continue;
+          const existing = await env.DB.prepare("SELECT id FROM leads WHERE platform = 'meta_lead' AND external_id = ? LIMIT 1").bind(externalId).first();
+          if (existing) continue;
+          const mapped = fieldsOf({ ...lead, form_id: lead.form_id || formId });
+          await insertExternalLead(env.DB, "meta_lead", externalId, { ...mapped, platformPageId: String(env.META_PAGE_ID) });
+          inserted++;
+        }
+        leadsPageUrl = page.paging?.next ? new URL(page.paging.next) : null;
+      }
+    }
+    formsPageUrl = formPage.paging?.next ? new URL(formPage.paging.next) : null;
+  }
+  await saveSettings(env.DB, "meta_backup_watermark", { timestamp: startedAt });
+  console.log(JSON.stringify({ event: "meta_backup_complete", forms, leadsRead, inserted }));
+}
+
+export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(runBackup(env).catch((error) => {
+      console.error("Meta backup failed; watermark was not advanced", clean(error?.message, 200));
+    }));
+  },
+};

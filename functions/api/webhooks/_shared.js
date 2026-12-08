@@ -16,14 +16,23 @@ export const clean = (value, limit = 300) => String(value ?? "").replace(/[\u000
 export async function insertExternalLead(db, platform, externalId, lead) {
   const normalizedId = clean(externalId, 300);
   if (!normalizedId) throw new Error("A source lead identifier is required");
-  const id = `${platform}:${normalizedId}`.slice(0, 160);
-  await saveLead(db, id, {
+  const existing = await db.prepare("SELECT id FROM leads WHERE platform = ? AND external_id = ? LIMIT 1").bind(platform, normalizedId).first();
+  if (existing) return existing.id;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalizedId)));
+  const suffix = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const id = `${platform}:${suffix}`.slice(0, 160);
+  const inserted = await saveLead(db, id, {
     ...lead,
     id,
     platform,
     externalId: normalizedId,
     createdAt: Number(lead.createdAt) || Date.now(),
-  });
+  }, { insertOnly: true });
+  if (!inserted) {
+    const duplicate = await db.prepare("SELECT id FROM leads WHERE platform = ? AND external_id = ? LIMIT 1").bind(platform, normalizedId).first();
+    if (duplicate) return duplicate.id;
+    throw new Error("External lead could not be inserted");
+  }
   return id;
 }
 

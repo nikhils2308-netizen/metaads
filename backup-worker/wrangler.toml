@@ -1,0 +1,11 @@
+name = "ai-admission-recovery-meta-backup"
+main = "index.js"
+compatibility_date = "2026-12-08"
+
+[triggers]
+crons = ["*/30 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-admission-recovery"
+database_id = "00000000-0000-0000-0000-000000000000"
