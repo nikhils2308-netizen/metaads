@@ -51,6 +51,7 @@ async function fetchLeadDetails(leadId, token, env) {
     campaign: clean(data.campaign_name || data.campaign_id, 300),
     metadata: {
       campaignId: clean(data.campaign_id, 160),
+      adsetId: clean(data.adset_id, 160),
       fieldData: (Array.isArray(data.field_data) ? data.field_data : []).slice(0, 80).map((field) => ({
         name: clean(field?.name, 100), values: (Array.isArray(field?.values) ? field.values : []).slice(0, 10).map((value) => clean(value, 500)),
       })),
@@ -134,6 +135,7 @@ export async function onRequestPost({ request, env }) {
         if (!leadId) continue;
         const lead = await fetchLeadDetails(leadId, connection.pageToken, env);
         lead.ad_id ||= clean(value.ad_id, 160);
+        lead.adset_id ||= clean(value.adset_id, 160);
         lead.form_id ||= clean(value.form_id, 160);
         lead.platformPageId = pageId;
         await insertExternalLead(env.DB, "meta_lead", leadId, lead);

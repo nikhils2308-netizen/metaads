@@ -3,6 +3,7 @@ import { getSettings, saveSettings } from "../lib/leads.js";
 import { getMetaConnection, getSelectedMeta, persistMetaConnection } from "../lib/meta-connect.js";
 import { pauseForRateLimit } from "../functions/api/meta/_shared.js";
 import { syncMetaAnalytics } from "../lib/meta-analytics.js";
+import { syncMetaAds } from "../lib/meta-ads.js";
 
 const GRAPH_HOST = "graph.facebook.com";
 const OVERLAP_MS = 2 * 60 * 60 * 1000;
@@ -35,7 +36,7 @@ function fieldsOf(lead) {
     ad_id: clean(lead.ad_id, 160), adset_id: clean(lead.adset_id, 160), form_id: clean(lead.form_id, 160),
     campaign: clean(lead.campaign_name || lead.campaign_id, 300),
     metadata: {
-      campaignId: clean(lead.campaign_id, 160),
+      campaignId: clean(lead.campaign_id, 160), adsetId: clean(lead.adset_id, 160),
       fieldData: (Array.isArray(lead.field_data) ? lead.field_data : []).slice(0, 80).map((field) => ({ name: clean(field?.name, 100), values: (Array.isArray(field?.values) ? field.values : []).slice(0, 10).map((value) => clean(value, 500)) })),
     },
   };
@@ -103,8 +104,9 @@ async function runBackup(env) {
 export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "0 */3 * * *") {
-      ctx.waitUntil(syncMetaAnalytics(env).catch((error) => {
-        console.error("Meta Analytics sync failed", clean(error?.message, 200));
+      ctx.waitUntil(Promise.allSettled([syncMetaAnalytics(env), syncMetaAds(env)]).then((results) => {
+        for (const [index, result] of results.entries()) if (result.status === "rejected")
+          console.error(index === 0 ? "Meta Analytics sync failed" : "Meta Ads sync failed", clean(result.reason?.message, 200));
       }));
       return;
     }

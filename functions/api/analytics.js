@@ -53,9 +53,14 @@ export async function onRequestGet({ request, env }) {
     const ids = posts.map((post) => post.id).filter((id) => /^\d{5,30}(?:_\d{5,30})?$/.test(id)).slice(0, 100);
     const leadsByAd = {};
     if (ids.length) {
-      const linked = await env.DB.prepare(`SELECT ad_id, COUNT(*) AS leads FROM leads
+      const direct = await env.DB.prepare(`SELECT ad_id, COUNT(*) AS leads FROM leads
         WHERE ad_id IN (${ids.map(() => "?").join(",")}) GROUP BY ad_id`).bind(...ids).all();
-      for (const item of linked.results || []) leadsByAd[item.ad_id] = Number(item.leads) || 0;
+      for (const item of direct.results || []) leadsByAd[item.ad_id] = Number(item.leads) || 0;
+      const linked = await env.DB.prepare(`SELECT a.post_id, COUNT(l.id) AS leads FROM meta_ads_insights AS a
+        LEFT JOIN leads AS l ON l.ad_id = a.ad_id
+        WHERE a.range_days = 90 AND a.level = 'ad' AND a.post_id IN (${ids.map(() => "?").join(",")})
+        GROUP BY a.post_id`).bind(...ids).all();
+      for (const item of linked.results || []) leadsByAd[item.post_id] = Math.max(leadsByAd[item.post_id] || 0, Number(item.leads) || 0);
     }
     for (const post of posts) post.leads = leadsByAd[post.id] || 0;
     return json(200, {

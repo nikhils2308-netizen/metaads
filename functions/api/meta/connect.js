@@ -91,7 +91,14 @@ export async function onRequestPost({ request, env }) {
     if (!selectedPage?.instagramAccounts.some((item) => item.id === record.selected.instagramId)) record.selected.instagramId = "";
     if (!adAccounts.some((item) => item.id === record.selected.adAccountId)) record.selected.adAccountId = "";
     await persistMetaConnection(env.DB, record);
-    return json(200, { connection: publicMetaConnection(record) });
+    return json(200, {
+      connection: publicMetaConnection(record),
+      assets: {
+        pages: pages.map(({ id, name, instagramAccounts }) => ({ id, name, instagramAccounts: instagramAccounts.map(({ id, name, username }) => ({ id, name, username })) })),
+        adAccounts: adAccounts.map(({ id, name, accountId }) => ({ id, name, accountId })),
+      },
+      health: { tokenValid: true, permissions, missingPermissions: [], webhookSubscribed: false, error: "Facebook Login compatibility mode" },
+    });
   } catch {
     return json(502, { error: "Meta connection failed while checking permissions or loading business assets" });
   }

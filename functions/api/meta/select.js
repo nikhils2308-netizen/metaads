@@ -20,7 +20,7 @@ export async function onRequestPut({ request, env }) {
     if (env.META_SYSTEM_TOKEN) {
       [pages, adAccounts] = await Promise.all([
         graphList(metaVersion(env), "me/accounts", { fields: "id,name,access_token,instagram_business_account{id,name,username}", limit: 100, access_token: env.META_SYSTEM_TOKEN }, 500),
-        graphList(metaVersion(env), "me/adaccounts", { fields: "id,name,account_id", limit: 100, access_token: env.META_SYSTEM_TOKEN }, 500),
+        graphList(metaVersion(env), "me/adaccounts", { fields: "id,name,account_id,currency", limit: 100, access_token: env.META_SYSTEM_TOKEN }, 500),
       ]);
     } else if (String(env.FEATURE_FB_LOGIN || "").toLowerCase() === "true" && previous?.userToken) {
       pages = previous.pages || [];
@@ -35,10 +35,11 @@ export async function onRequestPut({ request, env }) {
     const pageToken = page.access_token || await decryptMetaToken(page.token, env, `meta:page:${pageId}`);
     const record = {
       schemaVersion: 2,
+      ...(previous?.userToken ? { userToken: previous.userToken, pages: previous.pages || [], adAccounts: previous.adAccounts || [] } : {}),
       connectedAt: previous?.connectedAt || Date.now(),
       selected: {
         pageId, instagramId, instagramName: metaText(instagram.name || instagram.username || "", 160),
-        adAccountId, adAccountName: metaText(adAccount.name || adAccount.account_id || adAccount.id, 200),
+        adAccountId, adAccountName: metaText(adAccount.name || adAccount.account_id || adAccount.id, 200), adAccountNumber: metaText(adAccount.account_id || adAccount.id.replace(/^act_/, ""), 80), adAccountCurrency: metaText(adAccount.currency, 3),
       },
       page: {
         id: pageId, name: metaText(page.name || pageId, 160),

@@ -49,7 +49,7 @@ export async function onRequestGet({ request, env }) {
     const [permissionResult, pageRows, adRows] = await Promise.all([
       graphGet(version, "me/permissions", { access_token: env.META_SYSTEM_TOKEN }).catch((error) => ({ error })),
       graphList(version, "me/accounts", { fields: "id,name,access_token,instagram_business_account{id,name,username}", limit: 100, access_token: env.META_SYSTEM_TOKEN }, 500).catch((error) => ({ error })),
-      graphList(version, "me/adaccounts", { fields: "id,name,account_id", limit: 100, access_token: env.META_SYSTEM_TOKEN }, 500).catch((error) => ({ error })),
+      graphList(version, "me/adaccounts", { fields: "id,name,account_id,currency", limit: 100, access_token: env.META_SYSTEM_TOKEN }, 500).catch((error) => ({ error })),
     ]);
     if (permissionResult?.error) throw permissionResult.error;
     const permissions = (permissionResult.data || []).filter((item) => item?.status === "granted").map((item) => String(item.permission));
@@ -63,7 +63,7 @@ export async function onRequestGet({ request, env }) {
         id: String(page.instagram_business_account.id), name: String(page.instagram_business_account.name || "").slice(0, 160), username: String(page.instagram_business_account.username || "").slice(0, 160),
       }] : [],
     }));
-    response.assets.adAccounts = (Array.isArray(adRows) ? adRows : []).filter((account) => account?.id).map((account) => ({ id: String(account.id), name: String(account.name || account.account_id || account.id).slice(0, 200), accountId: String(account.account_id || "").slice(0, 80) }));
+    response.assets.adAccounts = (Array.isArray(adRows) ? adRows : []).filter((account) => account?.id).map((account) => ({ id: String(account.id), name: String(account.name || account.account_id || account.id).slice(0, 200), accountId: String(account.account_id || "").slice(0, 80), currency: String(account.currency || "").slice(0, 3) }));
     response.health.systemUser = String(me?.name || "System User").slice(0, 160);
     const savedPage = response.assets.pages.find((page) => page.id === record?.selected?.pageId);
     const storedPage = record?.page?.id === record?.selected?.pageId ? record.page : null;

@@ -312,8 +312,14 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="card sect"><h3>Recent posts</h3><div class="scroll"><table id="analyticsPosts"></table></div></div>
 </section>
 <section class="view" id="v-ads" hidden>
-  <div class="hero"><div class="eyebrow b">Read-only advertising insights</div><h1>Ads.</h1><p>Campaign performance and CRM outcomes will appear after the scheduled Ads Insights sync.</p></div>
-  <div id="adsStatus" class="small">Waiting for Meta Ads Insights snapshots.</div>
+  <div class="hero">
+    <div class="eyebrow b">Read-only advertising insights</div><h1>Ads.</h1>
+    <p>Performance and CRM outcomes. Create and manage campaigns in Meta Ads Manager.</p>
+    <div class="acts"><label style="width:180px;text-align:left">Period<select id="adsDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><label style="width:180px;text-align:left">Level<select id="adsLevel"><option value="ad">Ads</option><option value="adset">Ad sets</option><option value="campaign">Campaigns</option></select></label><button class="pri" id="btnAdsRefresh">Refresh</button><span class="small" id="adsUpdated"></span></div>
+  </div>
+  <div id="adsStatus" class="small" role="status">Waiting for Meta Ads Insights snapshots.</div>
+  <div id="adsKpis" class="tiles"></div>
+  <div class="card sect"><h3>Ads Insights</h3><div class="scroll"><table id="adsTable"></table></div></div>
 </section>
 
 <style>
@@ -626,6 +632,7 @@ const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false;
 let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
+let adsData=null,adsLoading=false;
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
 window.addEventListener('admission-data-changed',()=>{reportData=null;reportLoading=false;reportGeneration++;if(view==='reports')rReports()});
 
@@ -714,7 +721,7 @@ function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:rAnalytics,ads:()=>{},setup:()=>{},chat:rChat,meta:rMeta})[view]();
+  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:rAnalytics,ads:rAds,setup:()=>{},chat:rChat,meta:rMeta})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -1066,6 +1073,33 @@ function rAnalytics(){
   }
   renderAnalytics();
 }
+function adsMoney(value){
+  const currency=adsData?.currency||metaData?.connection?.selected?.adAccountCurrency||'USD';
+  try{return new Intl.NumberFormat('en-IN',{style:'currency',currency,maximumFractionDigits:0}).format(Number(value)||0)}catch(_){return (Number(value)||0).toLocaleString('en-IN')}
+}
+function renderAds(){
+  if(!adsData)return;
+  const rows=adsData.rows||[],totals=rows.reduce((sum,row)=>{sum.spend+=row.spend;sum.leads+=row.leads;sum.customers+=row.customers;sum.platformLeads+=row.platformLeads;return sum},{spend:0,leads:0,customers:0,platformLeads:0});
+  const cards=[[adsMoney(totals.spend),'Spend'],[analyticsValue(totals.platformLeads),'Meta-attributed leads'],[analyticsValue(totals.leads),'CRM leads'],[analyticsValue(totals.customers),'Customers'],[totals.leads?(totals.customers/totals.leads*100).toFixed(1)+'%':'—','CRM conversion']];
+  $('#adsKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${esc(value)}</b><span>${label}</span></div>`).join('');
+  const columns=[['campaignName','Campaign'],['adsetName','Ad set'],['adName','Ad'],['spend','Spend'],['impressions','Impressions'],['reach','Reach'],['clicks','Clicks'],['ctr','CTR'],['platformLeads','Meta leads'],['leads','CRM leads'],['customers','Customers'],['conversion','Conv.'],['costPerLead','Cost / lead'],['costPerCustomer','Cost / customer']];
+  $('#adsTable').innerHTML=`<thead><tr>${columns.map(([,label],index)=>`<th class="${index>2?'r':''}">${label}</th>`).join('')}<th>Open</th></tr></thead><tbody>${rows.map(row=>{
+    const best=adsData.level==='ad'&&row.adId===adsData.bestAdId,worst=adsData.level==='ad'&&row.adId===adsData.worstAdId;
+    const rowStyle=best?'background:color-mix(in srgb,var(--ok) 12%,transparent)':worst?'background:color-mix(in srgb,var(--hot) 12%,transparent)':'';
+    return`<tr style="${rowStyle}"><td>${row.campaignLink?`<a href="${esc(row.campaignLink)}" target="_blank" rel="noopener noreferrer">${esc(row.campaignName||'—')}</a>`:esc(row.campaignName||'—')}${best?' · Best':worst?' · Highest CPL':''}</td><td>${esc(row.adsetName||'—')}</td><td>${esc(row.adName||'—')}</td><td class="r">${adsMoney(row.spend)}</td><td class="r">${analyticsValue(row.impressions)}</td><td class="r">${analyticsValue(row.reach)}</td><td class="r">${analyticsValue(row.clicks)}</td><td class="r">${Number(row.ctr||0).toFixed(2)}%</td><td class="r">${analyticsValue(row.platformLeads)}</td><td class="r">${analyticsValue(row.leads)}</td><td class="r">${analyticsValue(row.customers)}</td><td class="r">${row.leads?Number(row.conversion||0).toFixed(1)+'%':'—'}</td><td class="r">${adsMoney(row.costPerLead)}</td><td class="r">${row.customers?adsMoney(row.costPerCustomer):'—'}</td><td>${row.campaignLink?`<a href="${esc(row.campaignLink)}" target="_blank" rel="noopener noreferrer">Open in Ads Manager</a>`:'—'}</td></tr>`
+  }).join('')||'<tr><td colspan="15" class="muted">No Ads Insights snapshot for this period. Refresh after selecting an ad account.</td></tr>'}</tbody>`;
+}
+function rAds(){
+  $('#btnAdsRefresh').hidden=!window.__authUser?.isAdmin;
+  if(!adsData&&!adsLoading){
+    adsLoading=true;$('#adsStatus').textContent='Loading Ads Insights…';
+    const days=Number($('#adsDays').value)||7,level=$('#adsLevel').value||'ad';
+    window.admissionData.api(`/api/ads?days=${days}&level=${level}`).then(data=>{adsData=data;renderAds();$('#adsUpdated').textContent=data.fetchedAt?`Updated ${new Date(data.fetchedAt).toLocaleString()}`:'';$('#adsStatus').textContent=data.rows?.length?'':'No Ads snapshot yet. Check Connect Meta and wait for the 3-hour sync, or refresh.'})
+      .catch(error=>{$('#adsStatus').textContent=error.message||'Could not load Ads Insights'})
+      .finally(()=>{adsLoading=false});
+  }
+  renderAds();
+}
 
 /* ---------- wiring ---------- */
 const VIEWS=['inbox','chat','followups','pipeline','reports','analytics','ads','setup','meta'];
@@ -1102,6 +1136,14 @@ $('#btnAnalyticsRefresh').onclick=async()=>{
   finally{button.disabled=false}
 };
 $('#analyticsPosts').onclick=e=>{const button=e.target.closest('[data-analytics-sort]');if(!button)return;const key=button.dataset.analyticsSort;analyticsSort=analyticsSort.key===key?{key,direction:-analyticsSort.direction}:{key,direction:key==='name'||key==='network'?1:-1};renderAnalytics()};
+$('#adsDays').onchange=()=>{adsData=null;if(view==='ads')rAds()};
+$('#adsLevel').onchange=()=>{adsData=null;if(view==='ads')rAds()};
+$('#btnAdsRefresh').onclick=async()=>{
+  const button=$('#btnAdsRefresh');button.disabled=true;$('#adsStatus').textContent='Refreshing Meta Ads Insights…';
+  try{await window.admissionData.api('/api/meta/refresh-ads',{method:'POST',body:'{}'});adsData=await window.admissionData.api(`/api/ads?days=${Number($('#adsDays').value)||7}&level=${$('#adsLevel').value||'ad'}`);renderAds();$('#adsUpdated').textContent=`Updated ${new Date(adsData.fetchedAt||Date.now()).toLocaleString()}`;$('#adsStatus').textContent=''}
+  catch(error){$('#adsStatus').textContent=error.message||'Meta Ads refresh failed'}
+  finally{button.disabled=false}
+};
 $('#btnAdd').onclick=()=>db?addLeadForm():toast('Database not connected');
 $('#btnImport').onclick=()=>db?importForm():toast('Database not connected');
 $('#chForm').onsubmit=e=>{e.preventDefault();const t=$('#chIn').value.trim();if(!t)return;$('#chIn').value='';chatSend(t)};
@@ -1119,7 +1161,7 @@ $('#btnMetaLogin').onclick=()=>{
     if(!accessToken){error.textContent='Meta connection was cancelled or no access token was returned.';renderMetaBody();return}
     try{
       const result=await window.admissionData.api('/api/meta/connect',{method:'POST',body:JSON.stringify({accessToken})});
-      metaData.connection=result.connection;metaData.missingConfig=[];error.textContent='';renderMetaBody();toast('Meta account connected');
+      metaData.connection=result.connection;metaData.assets=result.assets||metaData.assets;metaData.health=result.health||metaData.health;metaData.missingConfig=[];error.textContent='';renderMetaBody();toast('Meta account connected');
     }catch(e){error.textContent=e.message||'Meta connection failed'}
     finally{renderMetaBody()}
   },{config_id:metaData.loginConfigId,scope:META_PERMISSIONS.join(','),return_scopes:true,auth_type:'rerequest'});
