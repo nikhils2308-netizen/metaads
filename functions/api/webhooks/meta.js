@@ -1,6 +1,7 @@
 import { clean, insertExternalLead, json, safeEqual } from "./_shared.js";
 import { saveLead } from "../../../lib/leads.js";
-import { getSelectedMeta } from "../../../lib/meta-connect.js";
+import { getMetaConnection, getSelectedMeta, persistMetaConnection } from "../../../lib/meta-connect.js";
+import { graphRequest, metaVersion, safeMetaError } from "../meta/_shared.js";
 
 const encoder = new TextEncoder();
 
@@ -38,22 +39,22 @@ function leadFields(payload) {
 }
 
 async function fetchLeadDetails(leadId, token, env) {
-  const version = clean(env.META_API_VERSION || "", 20);
-  const fields = "id,created_time,field_data,ad_id,form_id,campaign_id,campaign_name";
-  const url = new URL(`https://graph.facebook.com/${version}/${encodeURIComponent(leadId)}`);
-  url.searchParams.set("fields", fields);
-  url.searchParams.set("access_token", token);
-  const response = await fetch(url, { headers: { accept: "application/json" } });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error || !data.id) throw new Error("Meta Graph API lead lookup failed");
+  const fields = "id,created_time,field_data,ad_id,adset_id,form_id,campaign_id,campaign_name";
+  const data = await graphRequest(metaVersion(env), leadId, { fields, access_token: token });
+  if (!data.id) throw new Error("Meta Graph API lead lookup failed");
   const createdAt = Date.parse(data.created_time || "");
   return {
     ...leadFields(data),
     source: "Meta ad form", stage: "new", score: 0,
     createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
-    ad_id: clean(data.ad_id, 160), form_id: clean(data.form_id, 160),
+    ad_id: clean(data.ad_id, 160), adset_id: clean(data.adset_id, 160), form_id: clean(data.form_id, 160),
     campaign: clean(data.campaign_name || data.campaign_id, 300),
-    metadata: { campaignId: clean(data.campaign_id, 160) },
+    metadata: {
+      campaignId: clean(data.campaign_id, 160),
+      fieldData: (Array.isArray(data.field_data) ? data.field_data : []).slice(0, 80).map((field) => ({
+        name: clean(field?.name, 100), values: (Array.isArray(field?.values) ? field.values : []).slice(0, 10).map((value) => clean(value, 500)),
+      })),
+    },
   };
 }
 
@@ -116,6 +117,11 @@ export async function onRequestPost({ request, env }) {
   try { connection = await getSelectedMeta(env.DB, env); } catch { return json(503, { error: "Meta token encryption is not configured" }); }
   if (!connection?.pageToken) return json(503, { error: "Connect Meta and select a Page before receiving events" });
   try {
+    const record = await getMetaConnection(env.DB);
+    if (record) {
+      record.lastLeadSyncAt = Date.now();
+      await persistMetaConnection(env.DB, record);
+    }
     for (const entry of body.entry) {
       const businessId = clean(entry.id, 160);
       if (body.object === "page" && businessId !== connection.page.id) continue;
@@ -136,7 +142,7 @@ export async function onRequestPost({ request, env }) {
         await ingestMessage(env.DB, body.object === "instagram" ? "instagram" : "messenger", businessId, event);
     }
     return json(200, { ok: true });
-  } catch {
-    return json(500, { error: "Could not process the Meta lead webhook" });
+  } catch (error) {
+    return json(500, { error: `Could not process the Meta lead webhook: ${safeMetaError(error)}` });
   }
 }

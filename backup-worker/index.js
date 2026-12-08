@@ -1,6 +1,7 @@
 import { clean, insertExternalLead } from "../functions/api/webhooks/_shared.js";
 import { getSettings, saveSettings } from "../lib/leads.js";
-import { getSelectedMeta } from "../lib/meta-connect.js";
+import { getMetaConnection, getSelectedMeta, persistMetaConnection } from "../lib/meta-connect.js";
+import { pauseForRateLimit } from "../functions/api/meta/_shared.js";
 
 const GRAPH_HOST = "graph.facebook.com";
 const OVERLAP_MS = 2 * 60 * 60 * 1000;
@@ -9,6 +10,7 @@ const MAX_LEADS_PER_RUN = 1000;
 async function graphPage(url) {
   if (url.hostname !== GRAPH_HOST || url.protocol !== "https:") throw new Error("Unexpected Meta Graph pagination URL");
   const response = await fetch(url, { headers: { accept: "application/json" } });
+  await pauseForRateLimit(response);
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.error) throw new Error("Meta Graph API request failed");
   return data;
@@ -29,9 +31,12 @@ function fieldsOf(lead) {
     city: values.city || "", course: values.course || values.program || "", exam: values.exam || "",
     classStage: values.graduation_year || values.class || "", source: "Meta ad form", stage: "new", score: 0,
     createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
-    ad_id: clean(lead.ad_id, 160), form_id: clean(lead.form_id, 160),
+    ad_id: clean(lead.ad_id, 160), adset_id: clean(lead.adset_id, 160), form_id: clean(lead.form_id, 160),
     campaign: clean(lead.campaign_name || lead.campaign_id, 300),
-    metadata: { campaignId: clean(lead.campaign_id, 160) },
+    metadata: {
+      campaignId: clean(lead.campaign_id, 160),
+      fieldData: (Array.isArray(lead.field_data) ? lead.field_data : []).slice(0, 80).map((field) => ({ name: clean(field?.name, 100), values: (Array.isArray(field?.values) ? field.values : []).slice(0, 10).map((value) => clean(value, 500)) })),
+    },
   };
 }
 
@@ -39,7 +44,7 @@ async function runBackup(env) {
   if (!env.DB) throw new Error("Meta backup database binding is missing");
   const connection = await getSelectedMeta(env.DB, env);
   if (!connection?.pageToken) throw new Error("No encrypted Meta Page connection is selected");
-  if (connection.record.expiresAt && connection.record.expiresAt <= Date.now()) throw new Error("Meta authorization expired; reconnect Meta");
+  if (connection.record.expiresAt && connection.record.expiresAt <= Date.now()) throw new Error("Meta Page token expired; replace the System User token and reconnect Meta");
   const version = clean(env.META_API_VERSION || "", 20);
   if (!/^v\d+\.\d+$/.test(version)) throw new Error("Meta Graph API version is not configured");
   const startedAt = Date.now();
@@ -62,7 +67,7 @@ async function runBackup(env) {
       if (!formId) continue;
       forms++;
       const leadsUrl = new URL(`https://${GRAPH_HOST}/${version}/${encodeURIComponent(formId)}/leads`);
-      leadsUrl.searchParams.set("fields", "id,created_time,field_data,ad_id,form_id,campaign_id,campaign_name");
+      leadsUrl.searchParams.set("fields", "id,created_time,field_data,ad_id,adset_id,form_id,campaign_id,campaign_name");
       leadsUrl.searchParams.set("limit", "100");
       leadsUrl.searchParams.set("filtering", JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: Math.floor((since - OVERLAP_MS) / 1000) }]));
       leadsUrl.searchParams.set("access_token", token);
@@ -86,6 +91,11 @@ async function runBackup(env) {
     formsPageUrl = formPage.paging?.next ? new URL(formPage.paging.next) : null;
   }
   await saveSettings(env.DB, "meta_backup_watermark", { timestamp: startedAt });
+  const metaRecord = await getMetaConnection(env.DB);
+  if (metaRecord) {
+    metaRecord.lastLeadSyncAt = startedAt;
+    await persistMetaConnection(env.DB, metaRecord);
+  }
   console.log(JSON.stringify({ event: "meta_backup_complete", forms, leadsRead, inserted }));
 }
 
