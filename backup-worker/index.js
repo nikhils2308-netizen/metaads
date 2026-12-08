@@ -1,5 +1,6 @@
 import { clean, insertExternalLead } from "../functions/api/webhooks/_shared.js";
 import { getSettings, saveSettings } from "../lib/leads.js";
+import { getSelectedMeta } from "../lib/meta-connect.js";
 
 const GRAPH_HOST = "graph.facebook.com";
 const OVERLAP_MS = 2 * 60 * 60 * 1000;
@@ -35,14 +36,18 @@ function fieldsOf(lead) {
 }
 
 async function runBackup(env) {
-  if (!env.DB || !env.META_PAGE_ID || !env.META_PAGE_ACCESS_TOKEN) throw new Error("Meta backup configuration is incomplete");
-  const version = clean(env.META_GRAPH_VERSION || "v27.0", 20);
+  if (!env.DB) throw new Error("Meta backup database binding is missing");
+  const connection = await getSelectedMeta(env.DB, env);
+  if (!connection?.pageToken) throw new Error("No encrypted Meta Page connection is selected");
+  if (connection.record.expiresAt && connection.record.expiresAt <= Date.now()) throw new Error("Meta authorization expired; reconnect Meta");
+  const version = clean(env.META_API_VERSION || "", 20);
+  if (!/^v\d+\.\d+$/.test(version)) throw new Error("Meta Graph API version is not configured");
   const startedAt = Date.now();
   const checkpoint = await getSettings(env.DB, "meta_backup_watermark");
   const since = Math.max(0, Number(checkpoint?.timestamp) || startedAt - 7 * 86400000);
-  const token = String(env.META_PAGE_ACCESS_TOKEN);
+  const token = connection.pageToken;
 
-  const formsUrl = new URL(`https://${GRAPH_HOST}/${version}/${encodeURIComponent(env.META_PAGE_ID)}/leadgen_forms`);
+  const formsUrl = new URL(`https://${GRAPH_HOST}/${version}/${encodeURIComponent(connection.page.id)}/leadgen_forms`);
   formsUrl.searchParams.set("fields", "id");
   formsUrl.searchParams.set("limit", "100");
   formsUrl.searchParams.set("access_token", token);
@@ -72,7 +77,7 @@ async function runBackup(env) {
           const existing = await env.DB.prepare("SELECT id FROM leads WHERE platform = 'meta_lead' AND external_id = ? LIMIT 1").bind(externalId).first();
           if (existing) continue;
           const mapped = fieldsOf({ ...lead, form_id: lead.form_id || formId });
-          await insertExternalLead(env.DB, "meta_lead", externalId, { ...mapped, platformPageId: String(env.META_PAGE_ID) });
+          await insertExternalLead(env.DB, "meta_lead", externalId, { ...mapped, platformPageId: connection.page.id });
           inserted++;
         }
         leadsPageUrl = page.paging?.next ? new URL(page.paging.next) : null;

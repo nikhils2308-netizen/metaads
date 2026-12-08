@@ -53,7 +53,10 @@ nav.tabs .n[hidden]{display:none}
     <a href="#followups" data-v="followups">Follow-ups<span class="n" id="nFu" hidden></span></a>
     <a href="#pipeline" data-v="pipeline">Pipeline</a>
     <a href="#reports" data-v="reports">Reports</a>
+    <a href="#analytics" data-v="analytics">Analytics</a>
+    <a href="#ads" data-v="ads">Ads</a>
     <a href="#setup" data-v="setup">Setup</a>
+    <a href="#meta" data-v="meta" id="navMeta" hidden>Connect Meta</a>
   </nav>
   <div class="status" id="conn">Connecting</div>
 </div></header>
@@ -333,6 +336,36 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="card sect"><h3>Data</h3><div class="acts" style="margin-top:14px"><button id="btnClearSample">Remove sample leads</button><button id="btnCsv">Copy all leads as CSV</button><span class="small" id="dataMsg"></span></div></div>
   <div class="savebar"><button class="pri" id="btnSaveProf">Save setup</button></div>
 </section>
+<section class="view" id="v-meta" hidden>
+  <div class="hero">
+    <div class="eyebrow b">Business connections</div>
+    <h1>Connect Meta.</h1>
+    <p>Connect this company’s Meta assets using its System User token.</p>
+  </div>
+  <div class="card sect">
+    <h3>Meta account</h3>
+    <p class="muted" id="metaStatus">Checking connection…</p>
+    <div id="metaHealth" class="small" aria-live="polite"></div>
+    <p class="small" id="metaError" role="status"></p>
+    <p class="small" id="metaMissing" hidden></p>
+    <div class="acts" style="margin-top:14px">
+      <button class="pri" id="btnMetaConnect">Refresh Meta assets</button>
+      <button id="btnMetaSubscribe" disabled>Subscribe webhooks</button>
+      <button id="btnMetaLogin" hidden>Connect with Facebook Login</button>
+      <span class="small">The System User token stays in the Cloudflare server environment.</span>
+    </div>
+  </div>
+  <div class="card sect" id="metaAssets" hidden>
+    <h3>Company assets</h3>
+    <p class="muted">Select the assets this admissions team should use.</p>
+    <div class="form" style="margin-top:16px">
+      <label>Facebook Page<select id="metaPage"></select></label>
+      <label>Instagram account<select id="metaInstagram"></select></label>
+      <label>Ad account<select id="metaAdAccount"></select></label>
+    </div>
+    <div class="savebar"><button class="pri" id="btnMetaSave">Save selection</button></div>
+  </div>
+</section>
 </main>
 
 <style>
@@ -427,9 +460,10 @@ td.r,th.r{text-align:right;white-space:nowrap}
    script.onerror=()=>no(new Error('Could not load Google sign-in'));
    document.head.append(script);setTimeout(()=>no(new Error('Google sign-in timed out')),9000);
  });
- async function enter(user){
-   window.__authUser=user;$('authGate').hidden=true;$('conn').textContent='Live';$('conn').classList.add('live');
-   addAccountMenu(user);resolveAuth(user);
+ async function enter(user,isAdmin=false){
+   window.__authUser={...user,isAdmin:!!isAdmin};$('navMeta').hidden=!isAdmin;$('authGate').hidden=true;$('conn').textContent='Live';$('conn').classList.add('live');
+   if(location.hash==='#meta'){if(isAdmin)window.dispatchEvent(new Event('hashchange'));else location.hash='#inbox'}
+   addAccountMenu(window.__authUser);resolveAuth(window.__authUser);
  }
  function addAccountMenu(user){
    const conn=$('conn'),wrap=document.createElement('div');wrap.className='who';
@@ -451,7 +485,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
      const result=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({credential:response.credential})});
      const data=await result.json().catch(()=>({}));
      if(!result.ok){showError(data.error||'This account could not sign in.');loginBusy=false;return}
-     await enter(data.user);
+     await enter(data.user,data.isAdmin);
    }catch(error){showError('Could not sign in. Check your connection and try again.');loginBusy=false}
  }
  async function start(){
@@ -464,7 +498,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
      await loadGis();
      google.accounts.id.initialize({client_id:clientId,callback:onCredential,auto_select:false,cancel_on_tap_outside:true,itp_support:true,use_fedcm_for_prompt:true,use_fedcm_for_button:true});
      const sessionResponse=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
-     if(sessionResponse.ok){const data=await sessionResponse.json();await enter(data.user);return}
+     if(sessionResponse.ok){const data=await sessionResponse.json();await enter(data.user,data.isAdmin);return}
      showGate();
      if(sessionResponse.status!==401){const data=await sessionResponse.json().catch(()=>({}));showError(data.error||'Could not check your sign-in.')}
    }catch(error){showGate();showError('Google sign-in could not load. Check your connection and refresh.')}
@@ -573,6 +607,7 @@ const SL=Object.fromEntries(STAGES);
 const SOURCES=['WhatsApp','Website chat','Instagram','Meta ad form','Google ad','Walk-in','Phone call','Referral','School seminar'];
 const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
+let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false;
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
 window.addEventListener('admission-data-changed',()=>{reportData=null;reportLoading=false;reportGeneration++;if(view==='reports')rReports()});
 
@@ -656,12 +691,12 @@ function animate(el){if(calm||!el)return;el.classList.remove('anim');void el.off
 function countUp(root){if(calm)return;root.querySelectorAll('[data-count]').forEach(el=>{const end=+el.dataset.count,fmt=el.dataset.fmt||'',t0=performance.now(),d=700;
   const step=t=>{const k=Math.min(1,(t-t0)/d),v=end*(1-Math.pow(1-k,3));el.textContent=fmt==='inr'?inr(v):fmt==='pct'?Math.round(v)+'%':Math.round(v);if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
 let pendingAnim=true;
-function show(v){view=v;pendingAnim=true;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));render()}
+function show(v){if(v==='meta'&&window.__authUser&&!window.__authUser.isAdmin)v='inbox';view=v;pendingAnim=true;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));render()}
 function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,setup:()=>{},chat:rChat})[view]();
+  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,setup:()=>{},chat:rChat,meta:rMeta})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -907,8 +942,75 @@ function fillSetup(p){p=p||{};$('#pName').value=p.name||'';$('#pCity').value=p.c
 function readSetup(){return{name:$('#pName').value.trim(),city:$('#pCity').value.trim(),phone:$('#pPhone').value.trim(),slots:$('#pSlots').value.trim(),faq:$('#pFaq').value.trim(),
   courses:$$('#courses .crow').map(r=>({name:r.querySelector('.cN').value.trim(),exam:r.querySelector('.cE').value.trim().toUpperCase(),fee:+digits(r.querySelector('.cF').value)||0,batch:r.querySelector('.cB').value.trim()})).filter(c=>c.name)}}
 
+const META_PERMISSIONS=['pages_show_list','pages_read_engagement','read_insights','pages_manage_metadata','pages_messaging','pages_manage_ads','leads_retrieval','instagram_basic','instagram_manage_insights','instagram_manage_messages','ads_read','ads_management','business_management'];
+function ensureMetaSdk(){
+  if(metaSdkPromise)return metaSdkPromise;
+  const pending=new Promise((resolve,reject)=>{
+    if(window.FB)return resolve(window.FB);
+    const old=document.getElementById('facebook-jssdk');
+    const script=old||document.createElement('script');script.id='facebook-jssdk';script.src='https://connect.facebook.net/en_US/sdk.js';script.async=true;script.defer=true;
+    script.onload=()=>window.FB?resolve(window.FB):reject(new Error('Meta SDK did not initialize'));
+    script.onerror=()=>reject(new Error('Could not load the Meta JavaScript SDK'));
+    if(!old)document.head.append(script);
+    setTimeout(()=>reject(new Error('Meta SDK timed out')),10000);
+  });
+  metaSdkPromise=pending.catch(error=>{metaSdkPromise=null;throw error});
+  return metaSdkPromise;
+}
+async function initializeMetaSdk(config){
+  const FB=await ensureMetaSdk();
+  if(metaSdkAppId!==config.appId){FB.init({appId:config.appId,cookie:true,xfbml:false,version:config.apiVersion});metaSdkAppId=config.appId}
+  return FB;
+}
+function renderMetaAssets(){
+  if(!metaData)return;
+  const c=metaData.connection||{connected:false},pages=metaData.assets?.pages||[],ads=metaData.assets?.adAccounts||[];
+  const pageSelect=$('#metaPage'),igSelect=$('#metaInstagram'),adSelect=$('#metaAdAccount');
+  const keepPage=pageSelect.value||c.selected.pageId||'';
+  pageSelect.innerHTML='<option value="">Choose a Facebook Page</option>'+pages.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  pageSelect.value=pages.some(p=>p.id===keepPage)?keepPage:'';
+  const selectedPage=pages.find(p=>p.id===pageSelect.value),instagram=selectedPage?.instagramAccounts||[];
+  const keepIg=igSelect.value||c.selected.instagramId||'';
+  igSelect.innerHTML='<option value="">Choose an Instagram account</option>'+instagram.map(a=>`<option value="${esc(a.id)}">${esc(a.name||a.username||a.id)}</option>`).join('');
+  igSelect.value=instagram.some(a=>a.id===keepIg)?keepIg:'';
+  const keepAd=adSelect.value||c.selected.adAccountId||'';
+  adSelect.innerHTML='<option value="">Choose an ad account</option>'+ads.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  adSelect.value=ads.some(a=>a.id===keepAd)?keepAd:'';
+  $('#btnMetaSave').disabled=!(pageSelect.value&&igSelect.value&&adSelect.value);
+}
+function renderMetaBody(){
+  if(!metaData)return;
+  const c=metaData.connection||{connected:false},missing=metaData.missingConfig||[],health=metaData.health||{};
+  $('#metaStatus').textContent=c.connected?`Connected to ${c.selected?.pageName||'Meta assets'} using the company System User.`:'No Meta Page is selected yet.';
+  $('#metaMissing').hidden=!missing.length;
+  $('#metaMissing').textContent=missing.length?'Add these environment variables to enable the connection: '+missing.join(', '):'';
+  const permissionText=health.missingPermissions?.length?`Missing permissions: ${health.missingPermissions.join(', ')}`:'All required permissions granted';
+  const statusRows=[`System token: ${health.tokenValid?'valid':'invalid'}`,permissionText,`Page webhooks: ${health.webhookSubscribed?'subscribed':'not subscribed'}`];
+  if(health.error)statusRows.push(`Error: ${health.error}`);
+  if(health.adAccountError)statusRows.push(`Ad accounts: ${health.adAccountError}`);
+  if(health.webhookError)statusRows.push(`Webhook check: ${health.webhookError}`);
+  statusRows.push(`Last lead sync: ${c.lastLeadSyncAt?new Date(c.lastLeadSyncAt).toLocaleString():'not yet'}`,`Last analytics sync: ${c.lastAnalyticsSyncAt?new Date(c.lastAnalyticsSyncAt).toLocaleString():'not yet'}`,`Last ads sync: ${c.lastAdsSyncAt?new Date(c.lastAdsSyncAt).toLocaleString():'not yet'}`);
+  $('#metaHealth').innerHTML=statusRows.map(x=>`<div>${esc(x)}</div>`).join('');
+  $('#metaAssets').hidden=!metaData.assets;
+  $('#btnMetaSubscribe').disabled=!c.connected||!health.tokenValid;
+  $('#btnMetaLogin').hidden=!metaData.featureFbLogin;
+  $('#btnMetaLogin').disabled=!metaData.featureFbLogin||!metaSdkReady;
+  if(metaData.assets)renderMetaAssets();
+}
+function rMeta(){
+  if(!window.__authUser?.isAdmin)return;
+  if(!metaData&&!metaLoading){
+    metaLoading=true;$('#metaStatus').textContent='Checking connection…';
+    window.admissionData.api('/api/meta/config').then(data=>{
+      metaData=data;renderMetaBody();
+      if(data.featureFbLogin&&data.appId&&data.loginConfigId)return initializeMetaSdk(data).then(()=>{metaSdkReady=true;renderMetaBody()});
+    }).catch(error=>{$('#metaError').textContent=error.message||'Could not load Meta settings'}).finally(()=>{metaLoading=false});
+  }
+  renderMetaBody();
+}
+
 /* ---------- wiring ---------- */
-const VIEWS=['inbox','chat','followups','pipeline','reports','setup'];
+const VIEWS=['inbox','chat','followups','pipeline','reports','setup','meta'];
 const route=()=>{const h=location.hash.slice(1);show(VIEWS.includes(h)?h:'inbox')};
 window.addEventListener('hashchange',route);
 $('#tiles').onclick=e=>{const b=e.target.closest('[data-tile]');if(!b)return;const k=b.dataset.tile;if(k==='fu'){location.hash='#followups';return}filter=filter===k?'all':k;rInbox()};
@@ -941,6 +1043,37 @@ $('#btnNewChat').onclick=()=>{chatId=null;rChat.seen=0;$('#capBox').textContent=
 $('#btnAddCourse').onclick=()=>$('#courses').insertAdjacentHTML('beforeend',courseRow());
 $('#courses').onclick=e=>{if(e.target.closest('.cX'))e.target.closest('.crow').remove()};
 $('#btnSaveProf').onclick=async()=>{if(!db)return toast('Database not connected');const p=readSetup();try{await db.doc('config/profile').set({...p,updatedAt:now()});toast('Setup saved')}catch(e){toast('Could not save: '+(e.message||e.code))}};
+$('#metaPage').onchange=()=>renderMetaAssets();
+$('#btnMetaLogin').onclick=()=>{
+  const button=$('#btnMetaLogin'),error=$('#metaError');error.textContent='';button.disabled=true;
+  if(!metaData?.appId||!metaData?.loginConfigId||!window.FB){error.textContent='Meta Login is not ready. Check the app ID, configuration ID, and connection.';renderMetaBody();return}
+  const FB=window.FB;
+  FB.login(async response=>{
+    const accessToken=response?.authResponse?.accessToken;
+    if(!accessToken){error.textContent='Meta connection was cancelled or no access token was returned.';renderMetaBody();return}
+    try{
+      const result=await window.admissionData.api('/api/meta/connect',{method:'POST',body:JSON.stringify({accessToken})});
+      metaData.connection=result.connection;metaData.missingConfig=[];error.textContent='';renderMetaBody();toast('Meta account connected');
+    }catch(e){error.textContent=e.message||'Meta connection failed'}
+    finally{renderMetaBody()}
+  },{config_id:metaData.loginConfigId,scope:META_PERMISSIONS.join(','),return_scopes:true,auth_type:'rerequest'});
+};
+$('#btnMetaConnect').onclick=async()=>{
+  const button=$('#btnMetaConnect');button.disabled=true;$('#metaError').textContent='';
+  try{metaData=await window.admissionData.api('/api/meta/config');renderMetaBody();toast(metaData.health?.tokenValid?'Meta assets refreshed':'Meta health check completed')}
+  catch(error){$('#metaError').textContent=error.message||'Could not load Meta assets'}
+  finally{button.disabled=false}
+};
+$('#btnMetaSubscribe').onclick=async()=>{
+  const button=$('#btnMetaSubscribe');button.disabled=true;$('#metaError').textContent='';
+  try{await window.admissionData.api('/api/meta/subscribe',{method:'POST',body:'{}'});metaData=await window.admissionData.api('/api/meta/config');renderMetaBody();toast('Meta webhooks subscribed')}
+  catch(error){$('#metaError').textContent=error.message||'Could not subscribe Meta webhooks';button.disabled=false}
+};
+$('#btnMetaSave').onclick=async()=>{
+  const button=$('#btnMetaSave');button.disabled=true;$('#metaError').textContent='';
+  try{const result=await window.admissionData.api('/api/meta/select',{method:'PUT',body:JSON.stringify({pageId:$('#metaPage').value,instagramId:$('#metaInstagram').value,adAccountId:$('#metaAdAccount').value})});metaData.connection=result.connection;metaData=await window.admissionData.api('/api/meta/config');renderMetaBody();toast('Meta assets saved')}
+  catch(e){$('#metaError').textContent=e.message||'Could not save Meta assets'}finally{renderMetaAssets()}
+};
 $('#btnBrain').onclick=async()=>{const t=$('#siteText').value.trim();if(!t)return toast('Paste some website text first');if(!sample){$('#brainMsg').textContent='AI is not available in this view.';return}
   $('#brainMsg').textContent='Reading…';
   try{const r=await sample.json(`Extract a coaching institute profile from this website text. Only use facts stated in the text; leave unknown fields "" or fee 0. Return JSON {"name":string,"city":string,"phone":string,"slots":string,"courses":[{"name":string,"exam":string,"fee":number,"batch":string}],"faq":string} where faq is short factual lines (hostel, scholarships, timings, instalments, material, results only if stated).\n\nTEXT:\n${t.slice(0,12000)}`,{modelTier:'default',cache:false});

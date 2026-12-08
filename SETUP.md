@@ -106,40 +106,52 @@ and set its webhook key to the exact value stored in `GOOGLE_ADS_WEBHOOK_KEY`. G
 
 Use Google Ads’ lead form webhook test action to send a test lead. Confirm the lead appears in the app within 10 seconds and that resending the same `lead_id` does not create a duplicate.
 
-## 5. Create the Meta app and connect a Facebook Page
+## 5. Configure Meta System User access and connect company assets
 
 In [Meta for Developers](https://developers.facebook.com/):
 
-1. Create a Business app for the company. Add the **Webhooks** product and configure its callback URL as `https://ai-admission-recovery.pages.dev/api/webhooks/meta`.
-2. Set a random `META_VERIFY_TOKEN` in Cloudflare Pages. Enter the exact same value in the Meta webhook verification form. Subscribe the **Page** object to `leadgen` and `messages`; add `messaging_postbacks` if you want those events delivered too.
-3. Copy the App Secret from **App settings → Basic** to the Pages **Secret** `META_APP_SECRET`. Meta POST deliveries are checked against `X-Hub-Signature-256` using this secret.
-4. Connect the company Facebook Page to the Meta Business app. In the Page’s connected-app settings, subscribe the app to Page updates. Add the company’s Page ID as `META_PAGE_ID` in Cloudflare Pages.
-5. Generate a Page access token for that app/Page with the permissions needed for the selected products and put it in the Pages **Secret** `META_PAGE_ACCESS_TOKEN`. It must remain valid; monitor/reissue it if Meta expires or revokes it.
-6. Add these permissions to the app and complete Meta App Review and Business Verification when required for real leads and people who are not app-role testers: `leads_retrieval`, `pages_manage_ads`, `pages_messaging`, `instagram_manage_messages`. Also request the supporting Page access permissions used to discover/subscribe Pages, typically `pages_show_list`, `pages_read_engagement`, and `pages_manage_metadata`.
-7. Set `META_GRAPH_VERSION` to a currently supported Graph API version (for example `v27.0` at the time this guide was written). The code uses that value for webhook lead lookups, message replies, and the scheduled backup.
+1. Create a Business app for the company and add **Webhooks**. In Business Settings, create a **System User**, assign it the company Page, linked Instagram professional account, and ad account, then generate a System User token for this Meta app.
+2. Grant the System User the permissions used by the app: `pages_show_list`, `pages_read_engagement`, `read_insights`, `pages_manage_metadata`, `pages_messaging`, `pages_manage_ads`, `leads_retrieval`, `instagram_basic`, `instagram_manage_insights`, `instagram_manage_messages`, `ads_read`, `ads_management`, and `business_management`. Some permissions/features require Business Verification and Meta App Review. The System User token is server-side only; do not paste it into the site or browser.
+3. In Cloudflare Pages → **Settings → Variables and Secrets**, configure:
 
-The Meta lead webhook gets `leadgen_id`, then fetches the lead details from Graph and saves `ad_id`, `form_id`, campaign, and form fields. Test it with Meta’s **Lead Ads Testing Tool** and the webhook test button. Confirm the lead appears in the app and that a repeated delivery does not make a second lead.
+   | Variable | Type | Purpose |
+   |---|---|---|
+   | `ADMIN_EMAILS` | Text | Comma-separated admin emails; each must also be allowed by `ALLOWED_EMAILS` |
+   | `META_SYSTEM_TOKEN` | Secret | System User access token |
+   | `META_APP_SECRET` | Secret | Webhook signature verification and Meta deletion callback |
+   | `META_VERIFY_TOKEN` | Secret | Shared webhook verification string |
+   | `META_API_VERSION` | Text | A currently supported Graph API version, for example `vXX.0` |
+   | `TOKEN_ENC_KEY` | Secret | 32 random bytes encoded as 64 hexadecimal characters |
 
-## 6. Connect Instagram messaging
+   Generate an encryption key locally (do not put it in source control):
 
-Use a professional Instagram account (Business or Creator) linked to the same Facebook Page. In Instagram’s **Settings → Messages and story replies → Message controls → Connected tools**, allow the Page/app to access messages if Meta presents that option.
+   ```powershell
+   [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+   ```
 
-In Meta **Webhooks**, subscribe the Instagram account/object to `messages` (and `messaging_postbacks` if needed) using the same callback URL and verify token. Subscribe the app to the Page as well. Confirm the Page token has `instagram_manage_messages` access and the app has passed any required review. Set the Instagram account to allow message access for connected tools. Send a DM from a separate test account; the conversation should appear under a new Instagram lead. Reply from the lead drawer while the 24-hour window is open.
+   Store the result as a Cloudflare **Secret** named `TOKEN_ENC_KEY`. Set the same key as a secret on the backup Worker. Meta user and Page tokens are encrypted with AES-GCM before they are written to D1; token values are not sent back to the browser. Keep the key backed up securely because losing it makes stored tokens unreadable. Do not change it without reconnecting Meta.
+
+4. Connect the company Facebook Page to the business and link the professional (Business or Creator) Instagram account to that Page in Meta Business Suite. In Instagram’s **Settings → Messages and story replies → Message controls → Connected tools**, enable connected-tool access if Meta presents that setting.
+5. Sign into the app with an email in both `ALLOWED_EMAILS` and `ADMIN_EMAILS`, open **Connect Meta**, refresh assets, and select the Page, its linked Instagram account, and the ad account. The Page access token is encrypted in D1 with `TOKEN_ENC_KEY`; the System User token remains in Cloudflare only. Review the health check for token validity, permissions, webhook subscription, and sync times.
+6. In the Meta app’s **Webhooks**, configure the callback `https://YOUR-SITE/api/webhooks/meta`, enter the same `META_VERIFY_TOKEN`, subscribe Page fields `leadgen` and `messages` (optionally `messaging_postbacks`), and subscribe the app to the Page. Meta POST events are checked against `X-Hub-Signature-256` with `META_APP_SECRET`. The **Subscribe webhooks** button subscribes the selected Page to all three fields.
+7. Set `META_API_VERSION` to a version currently supported by Meta; Pages Functions and the scheduled Worker use the same value. Facebook Login for Business is disabled by default. To enable the retained multi-business login flow, set `FEATURE_FB_LOGIN=true` and configure `META_APP_ID` and `META_LOGIN_CONFIG_ID`.
+
+Test lead forms with Meta’s **Lead Ads Testing Tool** and the webhook test button. Confirm the lead’s `ad_id`, `form_id`, campaign and fields appear, and repeated webhook delivery does not create duplicates. Send a Facebook Page message and an Instagram DM from a separate test account and confirm each appears as an inbox lead.
 
 Messenger and Instagram replies use Meta’s Send API only while the student’s last inbound message is less than 24 hours old. The UI disables sending after that window and the server enforces the same limit. WhatsApp remains a `wa.me` click-to-chat link and is not connected to the WhatsApp Cloud API.
 
-## 7. Deploy the 30-minute Meta backup Worker
+## 6. Deploy the 30-minute Meta backup Worker
 
-Pages cannot run a Cron Trigger. This companion Worker reads recent leads from the connected Page’s lead forms every 30 minutes and writes only leads not already in D1. It overlaps its watermark by two hours so delayed webhook/API delivery is retried safely.
+Pages cannot run a Cron Trigger. This companion Worker reads recent leads from the selected Page’s lead forms every 30 minutes and writes only leads not already in D1. It overlaps its watermark by two hours so delayed webhook/API delivery is retried safely.
 
 After replacing the database ID in `backup-worker/wrangler.toml`, deploy from the repository root:
 
 ```sh
 npx wrangler deploy --config backup-worker/wrangler.toml
-npx wrangler secret put META_PAGE_ACCESS_TOKEN --config backup-worker/wrangler.toml
+npx wrangler secret put TOKEN_ENC_KEY --config backup-worker/wrangler.toml
 ```
 
-Paste the same Page token when prompted. In the Worker’s **Settings → Variables**, set `META_PAGE_ID` and `META_GRAPH_VERSION` to the same values as Pages. The Worker uses the same `DB` binding and `database_id`; do not create a second database. Confirm **Triggers → Cron Triggers** shows `*/30 * * * *`. Check Worker logs for `meta_backup_complete`; logs include counts only, not lead details. Its first run looks back seven days. Webhooks remain the real-time path.
+Paste the same encryption key stored for Pages when prompted. In the Worker’s **Settings → Variables**, set `META_API_VERSION` to the same version as Pages. The Worker reads the selected Page ID and decrypts its Page token from the same D1 `meta_connection` setting; no Page token or ID is copied into Worker variables. Confirm **Triggers → Cron Triggers** shows `*/30 * * * *`. Check Worker logs for `meta_backup_complete`; logs include counts only, not lead details. Its first run looks back seven days. Webhooks remain the real-time path.
 
 ## 8. Test the whole app
 
@@ -149,7 +161,8 @@ Paste the same Page token when prompted. In the Worker’s **Settings → Variab
 4. Use Meta’s lead form testing tool to create a test lead and confirm source, ad/form IDs and campaign are stored.
 5. Send a Facebook Page message and an Instagram DM from a separate account; confirm each appears in the drawer and send a reply before 24 hours elapse. Confirm the UI/server refuse an expired reply.
 6. Check the Meta backup Worker’s first run and scheduled logs. A webhook-delivered lead should be skipped by the backup rather than duplicated.
-7. Confirm no secret was added to Git: `git status --short` should not list `.dev.vars`.
+7. Sign in as a non-admin email and confirm **Connect Meta** is hidden and its API returns 403. Sign in as an admin and confirm it appears.
+8. Confirm no secret was added to Git: `git status --short` should not list `.dev.vars`.
 
 ## 9. Local secrets and API checks
 

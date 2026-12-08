@@ -1,4 +1,5 @@
 import { getSession, isSameOrigin, json } from "../../../lib/verify.js";
+import { getSelectedMeta } from "../../../lib/meta-connect.js";
 import { clean } from "../webhooks/_shared.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -20,11 +21,15 @@ export async function onRequestPost({ request, env }) {
       return json(400, { error: "This lead does not have a connected Meta conversation" });
     if (!lead.last_inbound_at || Date.now() - lead.last_inbound_at >= DAY_MS)
       return json(409, { error: "The 24-hour reply window has closed. Use the WhatsApp click-to-chat link or contact the student through another consented channel." });
-    const token = String(env.META_PAGE_ACCESS_TOKEN || "");
-    if (!token) return json(503, { error: "Meta messaging is not configured" });
-    const version = clean(env.META_GRAPH_VERSION || "v27.0", 20);
+    const connection = await getSelectedMeta(env.DB, env);
+    if (!connection?.pageToken) return json(503, { error: "Connect Meta and select a Page before sending replies" });
+    const expectedBusinessId = lead.platform === "instagram" ? connection.selected.instagramId : connection.page.id;
+    if (!expectedBusinessId || lead.platform_page_id !== expectedBusinessId) return json(403, { error: "This conversation is not for the selected Meta asset" });
+    if (connection.record.expiresAt && connection.record.expiresAt <= Date.now()) return json(409, { error: "Meta authorization expired. Reconnect the Meta account." });
+    const version = clean(env.META_API_VERSION || "", 20);
+    if (!/^v\d+\.\d+$/.test(version)) return json(503, { error: "Meta Graph API version is not configured" });
     const url = new URL(`https://graph.facebook.com/${version}/${encodeURIComponent(lead.platform_page_id)}/messages`);
-    url.searchParams.set("access_token", token);
+    url.searchParams.set("access_token", connection.pageToken);
     const response = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },

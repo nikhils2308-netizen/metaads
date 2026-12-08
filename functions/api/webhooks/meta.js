@@ -1,5 +1,6 @@
 import { clean, insertExternalLead, json, safeEqual } from "./_shared.js";
 import { saveLead } from "../../../lib/leads.js";
+import { getSelectedMeta } from "../../../lib/meta-connect.js";
 
 const encoder = new TextEncoder();
 
@@ -36,10 +37,8 @@ function leadFields(payload) {
   };
 }
 
-async function fetchLeadDetails(leadId, env) {
-  const token = String(env.META_PAGE_ACCESS_TOKEN || "");
-  if (!token) throw new Error("Meta Page access token is not configured");
-  const version = clean(env.META_GRAPH_VERSION || "v27.0", 20);
+async function fetchLeadDetails(leadId, token, env) {
+  const version = clean(env.META_API_VERSION || "", 20);
   const fields = "id,created_time,field_data,ad_id,form_id,campaign_id,campaign_name";
   const url = new URL(`https://graph.facebook.com/${version}/${encodeURIComponent(leadId)}`);
   url.searchParams.set("fields", fields);
@@ -106,24 +105,28 @@ export async function onRequestPost({ request, env }) {
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   const secret = String(env.META_APP_SECRET || "");
   if (secret.length < 16) return json(503, { error: "Meta webhook is not configured" });
+  if (!/^v\d+\.\d+$/.test(String(env.META_API_VERSION || "").trim())) return json(503, { error: "Meta Graph API version is not configured" });
   const raw = new Uint8Array(await request.arrayBuffer());
   if (raw.length > 1024 * 1024) return json(413, { error: "Webhook payload is too large" });
   if (!await validSignature(raw, request.headers.get("x-hub-signature-256"), secret)) return json(401, { error: "Invalid Meta webhook signature" });
   let body;
   try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return json(400, { error: "Invalid Meta webhook payload" }); }
   if (!["page", "instagram"].includes(body.object) || !Array.isArray(body.entry)) return json(200, { ok: true, ignored: true });
-  if (!env.META_PAGE_ACCESS_TOKEN) return json(503, { error: "Meta Page access token is not configured" });
+  let connection;
+  try { connection = await getSelectedMeta(env.DB, env); } catch { return json(503, { error: "Meta token encryption is not configured" }); }
+  if (!connection?.pageToken) return json(503, { error: "Connect Meta and select a Page before receiving events" });
   try {
     for (const entry of body.entry) {
       const businessId = clean(entry.id, 160);
-      if (body.object === "page" && env.META_PAGE_ID && businessId !== String(env.META_PAGE_ID)) continue;
+      if (body.object === "page" && businessId !== connection.page.id) continue;
+      if (body.object === "instagram" && (!connection.selected.instagramId || businessId !== connection.selected.instagramId)) continue;
       for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
         if (change.field !== "leadgen") continue;
         const value = change.value || {};
         const pageId = clean(value.page_id || businessId, 160);
         const leadId = clean(value.leadgen_id, 300);
         if (!leadId) continue;
-        const lead = await fetchLeadDetails(leadId, env);
+        const lead = await fetchLeadDetails(leadId, connection.pageToken, env);
         lead.ad_id ||= clean(value.ad_id, 160);
         lead.form_id ||= clean(value.form_id, 160);
         lead.platformPageId = pageId;
