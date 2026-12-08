@@ -2,6 +2,7 @@ import { clean, insertExternalLead } from "../functions/api/webhooks/_shared.js"
 import { getSettings, saveSettings } from "../lib/leads.js";
 import { getMetaConnection, getSelectedMeta, persistMetaConnection } from "../lib/meta-connect.js";
 import { pauseForRateLimit } from "../functions/api/meta/_shared.js";
+import { syncMetaAnalytics } from "../lib/meta-analytics.js";
 
 const GRAPH_HOST = "graph.facebook.com";
 const OVERLAP_MS = 2 * 60 * 60 * 1000;
@@ -100,7 +101,13 @@ async function runBackup(env) {
 }
 
 export default {
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    if (event.cron === "0 */3 * * *") {
+      ctx.waitUntil(syncMetaAnalytics(env).catch((error) => {
+        console.error("Meta Analytics sync failed", clean(error?.message, 200));
+      }));
+      return;
+    }
     ctx.waitUntil(runBackup(env).catch((error) => {
       console.error("Meta backup failed; watermark was not advanced", clean(error?.message, 200));
     }));

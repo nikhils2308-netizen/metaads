@@ -151,7 +151,7 @@ npx wrangler deploy --config backup-worker/wrangler.toml
 npx wrangler secret put TOKEN_ENC_KEY --config backup-worker/wrangler.toml
 ```
 
-Paste the same encryption key stored for Pages when prompted. In the Worker’s **Settings → Variables**, set `META_API_VERSION` to the same version as Pages. The Worker reads the selected Page ID and decrypts its Page token from the same D1 `meta_connection` setting; no Page token or ID is copied into Worker variables. Confirm **Triggers → Cron Triggers** shows `*/30 * * * *`. Check Worker logs for `meta_backup_complete`; logs include counts only, not lead details. Its first run looks back seven days. Webhooks remain the real-time path.
+Paste the same encryption key stored for Pages when prompted. In the Worker’s **Settings → Variables**, set `META_API_VERSION` to the same version as Pages. The Worker reads the selected Page ID and decrypts its Page token from the same D1 `meta_connection` setting; no Page token or ID is copied into Worker variables. Confirm **Triggers → Cron Triggers** shows `*/30 * * * *` (lead backup) and `0 */3 * * *` (Analytics). Check Worker logs for `meta_backup_complete`; logs include counts only, not lead details. Its first run looks back seven days. Webhooks remain the real-time path.
 
 ## 8. Test the whole app
 

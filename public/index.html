@@ -299,6 +299,23 @@ td.r,th.r{text-align:right;white-space:nowrap}
   </div>
 </section>
 
+<section class="view" id="v-analytics" hidden>
+  <div class="hero">
+    <div class="eyebrow b">Meta performance</div>
+    <h1>Analytics.</h1>
+    <p>Read-only views and engagement for the connected Instagram account and Facebook Page.</p>
+    <div class="acts"><label style="width:180px;text-align:left">Period<select id="analyticsDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label><button class="pri" id="btnAnalyticsRefresh">Refresh</button><span class="small" id="analyticsUpdated"></span></div>
+  </div>
+  <div id="analyticsStatus" class="small" role="status"></div>
+  <div id="analyticsKpis" class="tiles"></div>
+  <div class="card sect"><h3>Views over time</h3><svg id="analyticsChart" viewBox="0 0 800 220" role="img" aria-label="Meta views over time" style="width:100%;height:auto;min-height:150px"></svg></div>
+  <div class="card sect"><h3>Recent posts</h3><div class="scroll"><table id="analyticsPosts"></table></div></div>
+</section>
+<section class="view" id="v-ads" hidden>
+  <div class="hero"><div class="eyebrow b">Read-only advertising insights</div><h1>Ads.</h1><p>Campaign performance and CRM outcomes will appear after the scheduled Ads Insights sync.</p></div>
+  <div id="adsStatus" class="small">Waiting for Meta Ads Insights snapshots.</div>
+</section>
+
 <style>
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
 .sect{padding:30px;margin-bottom:18px}.sect h3{font-size:24px;margin-bottom:6px}.sect>p{margin-top:0}
@@ -608,6 +625,7 @@ const SOURCES=['WhatsApp','Website chat','Instagram','Meta ad form','Google ad',
 const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false;
+let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
 window.addEventListener('admission-data-changed',()=>{reportData=null;reportLoading=false;reportGeneration++;if(view==='reports')rReports()});
 
@@ -696,7 +714,7 @@ function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,setup:()=>{},chat:rChat,meta:rMeta})[view]();
+  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:rAnalytics,ads:()=>{},setup:()=>{},chat:rChat,meta:rMeta})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -1008,9 +1026,49 @@ function rMeta(){
   }
   renderMetaBody();
 }
+function analyticsValue(value){return Math.round(Number(value)||0).toLocaleString('en-IN')}
+function renderAnalytics(){
+  if(!analyticsData)return;
+  $('#btnAnalyticsRefresh').hidden=!window.__authUser?.isAdmin;
+  const current=analyticsData.current||{},previous=analyticsData.previous||{},change=analyticsData.change||{};
+  const cards=[['views','Views'],['reach','Reach'],['likes','Likes'],['comments','Comments'],['saved','Saved'],['shares','Shares'],['profileViews','Profile views'],['followerCount','Followers']];
+  $('#analyticsKpis').innerHTML=cards.map(([key,label])=>{
+    const delta=key==='followerCount'&&analyticsData.followerGrowth!=null?`${analyticsData.followerGrowth>=0?'+':''}${analyticsValue(analyticsData.followerGrowth)} vs previous period`:change[key]==null?'No previous comparison':`${change[key]>=0?'+':''}${change[key].toFixed(1)}% vs previous period`;
+    return`<div class="tile" style="--c:var(--blue)"><b>${analyticsValue(current[key])}</b><span>${label}</span><small class="small">${esc(delta)}</small></div>`
+  }).join('');
+  const series=analyticsData.series||[],chart=$('#analyticsChart');
+  if(!series.length)chart.innerHTML='<text x="400" y="110" text-anchor="middle" fill="currentColor">No snapshots yet. Use Refresh after connecting Meta.</text>';
+  else{
+    const max=Math.max(1,...series.map(x=>Number(x.views)||0)),left=36,right=780,top=18,bottom=190;
+    const points=series.map((item,index)=>`${left+(series.length<2?0:index*(right-left)/(series.length-1))},${bottom-(Number(item.views)||0)/max*(bottom-top)}`).join(' ');
+    chart.innerHTML=`<line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="var(--line)"/><polyline fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}"/><text x="${left}" y="212" fill="currentColor" font-size="12">${esc(series[0].date)}</text><text x="${right}" y="212" text-anchor="end" fill="currentColor" font-size="12">${esc(series.at(-1).date)}</text>`;
+  }
+  const posts=[...(analyticsData.posts||[])].sort((a,b)=>{
+    const key=analyticsSort.key, av=a[key]??'',bv=b[key]??'';
+    const cmp=typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv));
+    return cmp*analyticsSort.direction;
+  });
+  const headers=[['name','Post'],['network','Network'],['views','Views'],['reach','Reach'],['likes','Reactions'],['comments','Comments'],['leads','Leads']];
+  $('#analyticsPosts').innerHTML=`<thead><tr>${headers.map(([key,label])=>`<th class="${key==='views'||key==='reach'||key==='likes'||key==='comments'||key==='leads'?'r':''}"><button class="ghost" data-analytics-sort="${key}">${label}${analyticsSort.key===key?(analyticsSort.direction>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>${posts.map(post=>{
+    let image='';try{const u=new URL(post.thumbnailUrl);if(u.protocol==='https:')image=`<img src="${esc(u.href)}" alt="" loading="lazy" width="48" height="48" style="object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px">`}catch(_){ }
+    const label=post.name.slice(0,110)||'Post';
+    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</td><td>${post.network==='instagram'?'Instagram':'Facebook'}</td><td class="r">${analyticsValue(post.views)}</td><td class="r">${analyticsValue(post.reach)}</td><td class="r">${analyticsValue(post.likes)}</td><td class="r">${analyticsValue(post.comments)}</td><td class="r">${analyticsValue(post.leads)}</td></tr>`
+  }).join('')||'<tr><td colspan="7" class="muted">No post snapshots for this period.</td></tr>'}</tbody>`;
+}
+function rAnalytics(){
+  $('#btnAnalyticsRefresh').hidden=!window.__authUser?.isAdmin;
+  if(!analyticsData&&!analyticsLoading){
+    analyticsLoading=true;$('#analyticsStatus').textContent='Loading Meta snapshots…';
+    const days=Number($('#analyticsDays').value)||30;
+    window.admissionData.api(`/api/analytics?days=${days}`).then(data=>{analyticsData=data;renderAnalytics();$('#analyticsUpdated').textContent=data.fetchedAt?`Updated ${new Date(data.fetchedAt).toLocaleString()}`:'No scheduled snapshot yet';$('#analyticsStatus').textContent=data.posts?.length?'':'No snapshots yet. Select your Meta assets, then use Refresh.'})
+      .catch(error=>{$('#analyticsStatus').textContent=error.message||'Could not load Meta Analytics'})
+      .finally(()=>{analyticsLoading=false});
+  }
+  renderAnalytics();
+}
 
 /* ---------- wiring ---------- */
-const VIEWS=['inbox','chat','followups','pipeline','reports','setup','meta'];
+const VIEWS=['inbox','chat','followups','pipeline','reports','analytics','ads','setup','meta'];
 const route=()=>{const h=location.hash.slice(1);show(VIEWS.includes(h)?h:'inbox')};
 window.addEventListener('hashchange',route);
 $('#tiles').onclick=e=>{const b=e.target.closest('[data-tile]');if(!b)return;const k=b.dataset.tile;if(k==='fu'){location.hash='#followups';return}filter=filter===k?'all':k;rInbox()};
@@ -1036,6 +1094,14 @@ $('#scrim').onclick=()=>{hideModal();closeLead()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideModal();closeLead()}
   if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();location.hash='#inbox';setTimeout(()=>$('#q').focus(),0)}});
 $('#period').onchange=rReports;
+$('#analyticsDays').onchange=()=>{analyticsData=null;if(view==='analytics')rAnalytics()};
+$('#btnAnalyticsRefresh').onclick=async()=>{
+  const button=$('#btnAnalyticsRefresh');button.disabled=true;$('#analyticsStatus').textContent='Refreshing Instagram and Page insights…';
+  try{await window.admissionData.api('/api/meta/refresh-analytics',{method:'POST',body:'{}'});analyticsData=await window.admissionData.api(`/api/analytics?days=${Number($('#analyticsDays').value)||30}`);renderAnalytics();$('#analyticsUpdated').textContent=`Updated ${new Date(analyticsData.fetchedAt||Date.now()).toLocaleString()}`;$('#analyticsStatus').textContent=''}
+  catch(error){$('#analyticsStatus').textContent=error.message||'Meta Analytics refresh failed'}
+  finally{button.disabled=false}
+};
+$('#analyticsPosts').onclick=e=>{const button=e.target.closest('[data-analytics-sort]');if(!button)return;const key=button.dataset.analyticsSort;analyticsSort=analyticsSort.key===key?{key,direction:-analyticsSort.direction}:{key,direction:key==='name'||key==='network'?1:-1};renderAnalytics()};
 $('#btnAdd').onclick=()=>db?addLeadForm():toast('Database not connected');
 $('#btnImport').onclick=()=>db?importForm():toast('Database not connected');
 $('#chForm').onsubmit=e=>{e.preventDefault();const t=$('#chIn').value.trim();if(!t)return;$('#chIn').value='';chatSend(t)};
