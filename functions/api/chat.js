@@ -1,6 +1,6 @@
 // Optional AI replies through Claude. Free hosting; the Claude API itself is billed per use.
 // Without ANTHROPIC_API_KEY the app still works, using built-in rule-based replies.
-import { verifyGoogle, json } from "../../lib/verify.js";
+import { getSession, json } from "../../lib/verify.js";
 
 const MAX_PROMPT = 24000;
 const MAX_TOKENS = 700;
@@ -14,13 +14,13 @@ export function onRequestGet({ env }) {
 export async function onRequestPost({ request, env }) {
   if (!env.ANTHROPIC_API_KEY) return json(503, { error: "AI is not configured" });
 
-  const v = await verifyGoogle(request, env); // only signed-in (and allowed) users can spend your AI credit
-  if (!v.ok) return json(v.status, { error: v.error });
+  const user = await getSession(request, env); // only signed-in (and allowed) users can spend your AI credit
+  if (!user) return json(401, { error: "Sign in to continue" });
 
   const now = Date.now();
-  const list = (hits.get(v.email) || []).filter((t) => now - t < 60000);
+  const list = (hits.get(user.email) || []).filter((t) => now - t < 60000);
   list.push(now);
-  hits.set(v.email, list);
+  hits.set(user.email, list);
   if (list.length > PER_MINUTE) return json(429, { error: "Too many requests, wait a minute" });
 
   let body = {};
