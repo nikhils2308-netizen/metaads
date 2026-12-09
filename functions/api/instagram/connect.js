@@ -1,0 +1,18 @@
+import { INSTAGRAM_SCOPES, requireAdmin, signInstagramState } from "../../../lib/instagram-connect.js";
+import { configError, json } from "./_shared.js";
+
+export async function onRequestGet({ request, env }) {
+  const auth = await requireAdmin(request, env);
+  if (auth.response) return auth.response;
+  const missing = configError(env).filter((name) => !name.startsWith("TOKEN_ENC_KEY") && !name.startsWith("META_API_VERSION"));
+  if (missing.length) return json(503, { error: `Instagram connection needs ${missing.join(", ")}` });
+  const redirectUri = `${new URL(request.url).origin}/api/instagram/callback`;
+  const state = await signInstagramState(env, auth.user.email);
+  const url = new URL("https://www.instagram.com/oauth/authorize");
+  url.searchParams.set("client_id", env.INSTAGRAM_APP_ID);
+  url.searchParams.set("redirect_uri", redirectUri);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("scope", INSTAGRAM_SCOPES.join(","));
+  url.searchParams.set("state", state);
+  return json(200, { url: url.toString() });
+}
