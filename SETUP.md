@@ -142,6 +142,27 @@ Test lead forms with Meta’s **Lead Ads Testing Tool** and the webhook test but
 
 Messenger and Instagram replies use Meta’s Send API only while the student’s last inbound message is less than 24 hours old. The UI disables sending after that window and the server enforces the same limit. WhatsApp remains a `wa.me` click-to-chat link and is not connected to the WhatsApp Cloud API.
 
+## 5b. Connect Instagram with Instagram API with Instagram Login (no Facebook Page required)
+
+This is a separate, optional flow from the Meta System User setup above. It lets an admin connect an Instagram professional account directly — without linking a Facebook Page — using Meta's **Instagram API with Instagram Login**.
+
+1. In [Meta for Developers](https://developers.facebook.com/), create or reuse an app and add the **Instagram API with Instagram Login** product (this is a different product from the System User app's Business login; it can be the same app or a separate one).
+2. Add OAuth redirect URI `https://ai-admission-recovery.pages.dev/api/instagram/callback` under the product's settings.
+3. Request the scopes the app uses: `instagram_business_basic`, `instagram_business_manage_messages`, `instagram_business_manage_insights`, `instagram_business_manage_comments`. These require the connected account to be an Instagram Business or Creator account and may require App Review before use by non-admin testers.
+4. In Cloudflare Pages → **Settings → Variables and Secrets**, configure:
+
+   | Variable | Type | Purpose |
+   |---|---|---|
+   | `INSTAGRAM_APP_ID` | Text | The Instagram Login app's client ID |
+   | `INSTAGRAM_APP_SECRET` | Secret | Used for the token exchange and to verify `X-Hub-Signature-256` on `/api/webhooks/instagram` |
+
+   This flow reuses `META_VERIFY_TOKEN`, `TOKEN_ENC_KEY`, `SESSION_SECRET`, and `META_API_VERSION` already configured for the Meta System User setup. Access tokens are AES-GCM encrypted with `TOKEN_ENC_KEY` before being written to the `instagram_accounts` D1 table; they are never sent to the browser.
+5. Sign in with an email in both `ALLOWED_EMAILS` and `ADMIN_EMAILS`, open **Connect Meta**, and use the **Connect Instagram** card to authorize the account. The health card shows the connected username, account type, and token expiry. **Disconnect** best-effort revokes the Graph permission grant and removes the stored row; **Refresh posts & insights** forces an immediate re-fetch past the 30-minute cache.
+6. In the Instagram Login app's **Webhooks**, configure the callback `https://ai-admission-recovery.pages.dev/api/webhooks/instagram`, enter the same `META_VERIFY_TOKEN`, and subscribe to `messages` and `comments`. POST events are checked against `X-Hub-Signature-256` using `INSTAGRAM_APP_SECRET` (not `META_APP_SECRET` — these are separate app secrets even if reusing one Meta app). Incoming DMs and comments are stored as leads/messages under `platform = 'instagram_login'`, independent of the Messenger/Page-linked Instagram inbox.
+7. Long-lived tokens are refreshed automatically by the backup Worker's existing 3-hour Cron Trigger (see step 6 below) once they are within 10 days of expiry; no extra Worker deployment is needed beyond what step 6 already sets up.
+
+`GET /api/instagram/media` and `GET /api/instagram/insights` return recent posts with per-post insights (views, reach, likes, comments, saved, shares) and 7-/28-day account insights (reach, views, profile views, follower count), each cached in D1 for 30 minutes. Metrics unsupported for a given media type are returned as `null` rather than failing the whole request.
+
 ## 6. Deploy the Meta sync Worker
 
 Pages cannot run a Cron Trigger. This companion Worker reads recent leads from the selected Page’s lead forms every 30 minutes and writes only leads not already in D1. It overlaps its watermark by two hours so delayed webhook/API delivery is retried safely.
@@ -168,7 +189,8 @@ Paste the same encryption key stored for Pages and the company System User token
 8. Check both Worker schedules and confirm webhook lead duplicates are skipped. Review **Connect Meta → Recent admin activity** for selection, webhook subscription, and manual refresh actions.
 9. Submit a test lead with Meta’s Lead Ads Testing Tool, send an Instagram DM from another account, check both Analytics and Ads tabs, then submit Meta’s data-deletion test request and open its returned status link.
 10. Sign in as a non-admin email and confirm **Connect Meta** is hidden and its API returns 403. Sign in as an admin and confirm it appears.
-11. Confirm no secret was added to Git: `git status --short` should not list `.dev.vars`.
+11. Open **Connect Meta**, use **Connect Instagram**, and authorize a test Instagram Business/Creator account. Confirm the status card shows the username and account type, and that **Refresh posts & insights** loads recent posts with per-post metrics and 7-/28-day account insights. Send a DM and a comment to the connected account and confirm each appears as an `instagram_login` lead. Confirm **Disconnect** removes the connection.
+12. Confirm no secret was added to Git: `git status --short` should not list `.dev.vars`.
 
 ## 9. Local secrets and API checks
 
@@ -193,4 +215,5 @@ curl http://127.0.0.1:8788/api/chat
 - [ ] In the Meta app, set Privacy Policy URL to `https://ai-admission-recovery.pages.dev/privacy/`, Data Deletion Request URL to `https://ai-admission-recovery.pages.dev/api/data-deletion`, and webhook callback to `https://ai-admission-recovery.pages.dev/api/webhooks/meta`; verify and replace the hostname if Pages assigned another canonical URL.
 - [ ] Deploy the Worker, set the same D1 binding, `META_SYSTEM_TOKEN`, `TOKEN_ENC_KEY`, and `META_API_VERSION`, then verify the 30-minute and 3-hour Cron Triggers.
 - [ ] Connect the company Page/Instagram/ad account; complete Business Verification and App Review for requested Meta permissions.
+- [ ] (Optional) Set `INSTAGRAM_APP_ID`/`INSTAGRAM_APP_SECRET`, add the OAuth redirect and `/api/webhooks/instagram` callback in the Instagram Login app, and connect an Instagram account via **Connect Meta → Connect Instagram**.
 - [ ] Test sign-in, shared D1 updates, each lead source, both inboxes, 24-hour send limits, Analytics, Ads read-only links, data deletion, and backup deduplication.
