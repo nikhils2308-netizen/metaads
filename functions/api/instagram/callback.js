@@ -5,7 +5,7 @@ import { igRequestUnversioned, metaVersion, safeMetaError } from "./_shared.js";
 function redirect(origin, params) {
   const url = new URL(`${origin}/`);
   for (const [key, value] of Object.entries(params)) if (value != null) url.searchParams.set(key, String(value));
-  url.hash = "instagram";
+  url.hash = "meta";
   return new Response(null, { status: 302, headers: { location: url.toString(), "cache-control": "no-store" } });
 }
 

@@ -389,6 +389,22 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <div class="savebar"><button class="pri" id="btnMetaSave">Save selection</button></div>
   </div>
   <div class="card sect" id="metaActivityCard" hidden><h3>Recent admin activity</h3><div id="metaActivity" class="small">Loading activity…</div></div>
+  <div class="card sect">
+    <h3>Instagram (Instagram Login)</h3>
+    <p class="muted" id="igStatus">Checking connection…</p>
+    <p class="small" id="igError" role="status"></p>
+    <div class="acts" style="margin-top:14px">
+      <button class="pri" id="btnIgConnect">Connect Instagram</button>
+      <button id="btnIgDisconnect" hidden>Disconnect</button>
+      <button id="btnIgRefresh" hidden>Refresh posts &amp; insights</button>
+      <span class="small">No Facebook Page is required; tokens stay encrypted in D1.</span>
+    </div>
+  </div>
+  <div class="card sect" id="igInsightsCard" hidden>
+    <h3>Instagram insights</h3>
+    <div id="igKpis" class="tiles" style="margin-top:14px"></div>
+    <table id="igPosts" style="margin-top:16px;width:100%"></table>
+  </div>
 </section>
 </main>
 <footer class="small" style="max-width:1080px;margin:-72px auto 36px;padding:0 22px;display:flex;gap:18px;justify-content:center"><a href="/privacy/">Privacy</a><a href="/data-deletion/">Data deletion</a></footer>
@@ -633,6 +649,7 @@ const SOURCES=['WhatsApp','Website chat','Instagram','Meta ad form','Google ad',
 const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false,metaActivityLoaded=false;
+let igData=null,igLoading=false,igMedia=null,igInsights=null;
 let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
 let adsData=null,adsLoading=false;
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
@@ -723,7 +740,7 @@ function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:rAnalytics,ads:rAds,setup:()=>{},chat:rChat,meta:rMeta})[view]();
+  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:rAnalytics,ads:rAds,setup:()=>{},chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -1043,6 +1060,53 @@ function rMeta(){
   }
   renderMetaBody();
 }
+function renderIgBody(){
+  if(!igData)return;
+  const c=igData.connection||{connected:false};
+  $('#igStatus').textContent=c.connected?`Connected to @${c.username||c.igUserId} (${c.accountType||'Instagram'}).`:'No Instagram account is connected yet.';
+  $('#btnIgConnect').textContent=c.connected?'Reconnect Instagram':'Connect Instagram';
+  $('#btnIgDisconnect').hidden=!c.connected;
+  $('#btnIgRefresh').hidden=!c.connected;
+  $('#igInsightsCard').hidden=!c.connected;
+  if(igData.missingConfig?.length)$('#igError').textContent='Add these environment variables to enable the connection: '+igData.missingConfig.join(', ');
+  else $('#igError').textContent='';
+}
+function renderIgInsights(){
+  if(!igInsights)return;
+  const l7=igInsights.last7||{},l28=igInsights.last28||{};
+  const cards=[[igInsights.followerCount,'Followers'],[l28.reach,'Reach (28d)'],[l28.views,'Views (28d)'],[l28.profileViews,'Profile views (28d)'],[l7.reach,'Reach (7d)'],[l7.views,'Views (7d)']];
+  $('#igKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${analyticsValue(value)}</b><span>${label}</span></div>`).join('');
+}
+function renderIgPosts(){
+  if(!igMedia)return;
+  const posts=igMedia.items||[];
+  const headers=[['caption','Post'],['views','Views'],['reach','Reach'],['likes','Likes'],['comments','Comments'],['saved','Saved'],['shares','Shares']];
+  $('#igPosts').innerHTML=`<thead><tr>${headers.map(([key,label])=>`<th class="${key==='caption'?'':'r'}">${label}</th>`).join('')}</tr></thead><tbody>${posts.map(post=>{
+    const label=(post.caption||'Instagram post').slice(0,110);
+    const i=post.insights||{};
+    return`<tr><td>${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</td><td class="r">${analyticsValue(i.views)}</td><td class="r">${analyticsValue(i.reach)}</td><td class="r">${analyticsValue(i.likes)}</td><td class="r">${analyticsValue(i.comments)}</td><td class="r">${analyticsValue(i.saved)}</td><td class="r">${analyticsValue(i.shares)}</td></tr>`;
+  }).join('')||'<tr><td colspan="7" class="muted">No Instagram posts yet.</td></tr>'}</tbody>`;
+}
+async function loadIgInsightsAndMedia(force){
+  try{
+    const [media,insights]=await Promise.all([
+      window.admissionData.api(`/api/instagram/media${force?'?refresh=1':''}`),
+      window.admissionData.api(`/api/instagram/insights${force?'?refresh=1':''}`),
+    ]);
+    igMedia=media;igInsights=insights;renderIgInsights();renderIgPosts();
+  }catch(error){$('#igError').textContent=error.message||'Could not load Instagram insights'}
+}
+function rInstagram(){
+  if(!window.__authUser?.isAdmin)return;
+  if(!igData&&!igLoading){
+    igLoading=true;$('#igStatus').textContent='Checking connection…';
+    window.admissionData.api('/api/instagram/status').then(data=>{
+      igData=data;renderIgBody();
+      if(data.connection?.connected)return loadIgInsightsAndMedia(false);
+    }).catch(error=>{$('#igError').textContent=error.message||'Could not load the Instagram connection'}).finally(()=>{igLoading=false});
+  }
+  renderIgBody();
+}
 function analyticsValue(value){return Math.round(Number(value)||0).toLocaleString('en-IN')}
 function renderAnalytics(){
   if(!analyticsData)return;
@@ -1192,6 +1256,21 @@ $('#btnMetaSave').onclick=async()=>{
   try{const result=await window.admissionData.api('/api/meta/select',{method:'PUT',body:JSON.stringify({pageId:$('#metaPage').value,instagramId:$('#metaInstagram').value,adAccountId:$('#metaAdAccount').value})});metaData.connection=result.connection;metaData=await window.admissionData.api('/api/meta/config');renderMetaBody();toast('Meta assets saved')}
   catch(e){$('#metaError').textContent=e.message||'Could not save Meta assets'}finally{renderMetaAssets()}
 };
+$('#btnIgConnect').onclick=async()=>{
+  const button=$('#btnIgConnect');button.disabled=true;$('#igError').textContent='';
+  try{const result=await window.admissionData.api('/api/instagram/connect');if(result.url)location.href=result.url;else throw new Error('Instagram did not return an authorization URL')}
+  catch(e){$('#igError').textContent=e.message||'Could not start the Instagram connection';button.disabled=false}
+};
+$('#btnIgDisconnect').onclick=async()=>{
+  const button=$('#btnIgDisconnect');button.disabled=true;$('#igError').textContent='';
+  try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igInsights=null;rInstagram();toast('Instagram disconnected')}
+  catch(e){$('#igError').textContent=e.message||'Could not disconnect Instagram'}finally{button.disabled=false}
+};
+$('#btnIgRefresh').onclick=async()=>{
+  const button=$('#btnIgRefresh');button.disabled=true;$('#igError').textContent='';
+  try{await loadIgInsightsAndMedia(true);toast('Instagram insights refreshed')}
+  catch(e){$('#igError').textContent=e.message||'Could not refresh Instagram insights'}finally{button.disabled=false}
+};
 $('#btnBrain').onclick=async()=>{const t=$('#siteText').value.trim();if(!t)return toast('Paste some website text first');if(!sample){$('#brainMsg').textContent='AI is not available in this view.';return}
   $('#brainMsg').textContent='Reading…';
   try{const r=await sample.json(`Extract a coaching institute profile from this website text. Only use facts stated in the text; leave unknown fields "" or fee 0. Return JSON {"name":string,"city":string,"phone":string,"slots":string,"courses":[{"name":string,"exam":string,"fee":number,"batch":string}],"faq":string} where faq is short factual lines (hostel, scholarships, timings, instalments, material, results only if stated).\n\nTEXT:\n${t.slice(0,12000)}`,{modelTier:'default',cache:false});
@@ -1203,6 +1282,16 @@ $('#btnCsv').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'
   try{const all=await window.admissionData.fetchAllLeads();const csv=['Name,Phone,Course,Exam,Class,Source,Stage,Score,Fee total,Fee paid,Created'].concat(all.map(l=>[l.name,l.phone,l.course,l.exam,l.classStage,l.source,SL[l.stage],score(l),l.fee?.total||0,l.fee?.paid||0,new Date(l.createdAt).toLocaleDateString('en-IN')].map(q).join(','))).join('\n');await navigator.clipboard.writeText(csv);$('#dataMsg').textContent=all.length+' leads copied. Paste into Excel or Sheets.'}catch(e){$('#dataMsg').textContent='Copy was blocked or the leads could not be loaded.'}};
 
 /* ---------- boot ---------- */
+(()=>{
+  const params=new URLSearchParams(location.search);
+  const ig=params.get('ig');
+  if(ig){
+    if(ig==='connected')toast('Instagram connected');
+    else if(ig==='error')toast('Instagram connection failed: '+(params.get('message')||'unknown error'));
+    const clean=new URL(location.href);clean.searchParams.delete('ig');clean.searchParams.delete('message');
+    history.replaceState(null,'',clean.pathname+clean.search+(location.hash||'#meta'));
+  }
+})();
 route();
 (async()=>{
   await window.__authReady;
