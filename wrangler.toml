@@ -5,5 +5,5 @@ compatibility_date = "2026-12-08"
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-admission-recovery"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "99dbfa21-5972-41de-9041-841f22a20e39"
 migrations_dir = "migrations"
