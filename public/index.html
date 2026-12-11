@@ -1107,6 +1107,7 @@ async function loadIgInsightsAndMedia(force){
   igMedia=media.status==='fulfilled'?media.value:null;
   igInsights=insights.status==='fulfilled'?insights.value:null;
   renderIgAnalytics();
+  if(analyticsData)renderAnalytics();
   const problems=[media.status==='rejected'?(media.reason?.message||'Could not load Instagram posts'):'',insights.status==='rejected'?(insights.reason?.message||'Could not load Instagram insights'):''].filter(Boolean);
   const updated=igMedia?.fetchedAt?`Updated ${new Date(igMedia.fetchedAt).toLocaleString()}`:'';
   $('#igAnalyticsStatus').textContent=[updated,...problems].filter(Boolean).join(' · ');
@@ -1123,6 +1124,29 @@ function rInstagram(){
   renderIgBody();renderIgAnalytics();
 }
 function analyticsValue(value){return Math.round(Number(value)||0).toLocaleString('en-IN')}
+function analyticsCell(value){return value==null||!Number.isFinite(Number(value))?'—':analyticsValue(value)}
+// Recent posts: Instagram Login rows take the latest /api/instagram/media insights, which may be newer than the loaded snapshot.
+function postsWithIgMedia(posts){
+  if(!igMedia?.items?.length)return posts;
+  const metric=(item,key,fallback)=>{const v=item.insights?.[key];return v==null?(fallback??null):v};
+  const fromMedia=item=>{const na=item.insightsAvailable===false;return{
+    views:na?null:metric(item,'views'),reach:na?null:metric(item,'reach'),
+    likes:metric(item,'likes',item.like_count),comments:metric(item,'comments',item.comments_count),
+    saved:na?null:metric(item,'saved'),shares:na?null:metric(item,'shares')}};
+  const byId=new Map(igMedia.items.map(item=>[String(item.id),item]));
+  const seen=new Set();
+  const merged=posts.map(post=>{
+    if(post.network!=='instagram_login')return post;
+    const item=byId.get(String(post.id));if(!item)return post;
+    seen.add(String(item.id));return{...post,...fromMedia(item)};
+  });
+  for(const item of igMedia.items){
+    if(seen.has(String(item.id)))continue;
+    merged.push({network:'instagram_login',id:item.id,name:item.caption||'Instagram post',permalink:item.permalink||'',thumbnailUrl:'',
+      publishedAt:item.timestamp?Date.parse(item.timestamp):0,leads:0,...fromMedia(item)});
+  }
+  return merged;
+}
 function renderAnalytics(){
   if(!analyticsData)return;
   $('#btnAnalyticsRefresh').hidden=!window.__authUser?.isAdmin;
@@ -1139,17 +1163,18 @@ function renderAnalytics(){
     const points=series.map((item,index)=>`${left+(series.length<2?0:index*(right-left)/(series.length-1))},${bottom-(Number(item.views)||0)/max*(bottom-top)}`).join(' ');
     chart.innerHTML=`<line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="var(--line)"/><polyline fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}"/><text x="${left}" y="212" fill="currentColor" font-size="12">${esc(series[0].date)}</text><text x="${right}" y="212" text-anchor="end" fill="currentColor" font-size="12">${esc(series.at(-1).date)}</text>`;
   }
-  const posts=[...(analyticsData.posts||[])].sort((a,b)=>{
-    const key=analyticsSort.key, av=a[key]??'',bv=b[key]??'';
+  const numericKeys=['views','reach','likes','comments','saved','shares','leads'];
+  const posts=postsWithIgMedia([...(analyticsData.posts||[])]).sort((a,b)=>{
+    const key=analyticsSort.key, empty=numericKeys.includes(key)?-1:'', av=a[key]??empty,bv=b[key]??empty;
     const cmp=typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv));
     return cmp*analyticsSort.direction;
   });
-  const headers=[['name','Post'],['network','Network'],['views','Views'],['reach','Reach'],['likes','Reactions'],['comments','Comments'],['leads','Leads']];
-  $('#analyticsPosts').innerHTML=`<thead><tr>${headers.map(([key,label])=>`<th class="${key==='views'||key==='reach'||key==='likes'||key==='comments'||key==='leads'?'r':''}"><button class="ghost" data-analytics-sort="${key}">${label}${analyticsSort.key===key?(analyticsSort.direction>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>${posts.map(post=>{
+  const headers=[['name','Post'],['network','Network'],['views','Views'],['reach','Reach'],['likes','Reactions'],['comments','Comments'],['saved','Saved'],['shares','Shares'],['leads','Leads']];
+  $('#analyticsPosts').innerHTML=`<thead><tr>${headers.map(([key,label])=>`<th class="${numericKeys.includes(key)?'r':''}"><button class="ghost" data-analytics-sort="${key}">${label}${analyticsSort.key===key?(analyticsSort.direction>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>${posts.map(post=>{
     let image='';try{const u=new URL(post.thumbnailUrl);if(u.protocol==='https:')image=`<img src="${esc(u.href)}" alt="" loading="lazy" width="48" height="48" style="object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px">`}catch(_){ }
-    const label=post.name.slice(0,110)||'Post';
-    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</td><td>${['instagram','instagram_login'].includes(post.network)?'Instagram':'Facebook'}</td><td class="r">${analyticsValue(post.views)}</td><td class="r">${analyticsValue(post.reach)}</td><td class="r">${analyticsValue(post.likes)}</td><td class="r">${analyticsValue(post.comments)}</td><td class="r">${analyticsValue(post.leads)}</td></tr>`
-  }).join('')||'<tr><td colspan="7" class="muted">No post snapshots for this period.</td></tr>'}</tbody>`;
+    const label=String(post.name||'').slice(0,110)||'Post';
+    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</td><td>${['instagram','instagram_login'].includes(post.network)?'Instagram':'Facebook'}</td>${['views','reach','likes','comments','saved','shares'].map(key=>`<td class="r">${analyticsCell(post[key])}</td>`).join('')}<td class="r">${analyticsValue(post.leads)}</td></tr>`
+  }).join('')||'<tr><td colspan="9" class="muted">No post snapshots for this period.</td></tr>'}</tbody>`;
 }
 function rAnalytics(){
   $('#btnAnalyticsRefresh').hidden=!window.__authUser?.isAdmin;

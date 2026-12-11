@@ -1,6 +1,8 @@
 import { getSession, json } from "../../lib/verify.js";
 
 const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+// Per-post metrics keep "not available" (null) distinct from a real 0 so the UI can show "—".
+const nullable = (value) => (value == null || !Number.isFinite(Number(value)) ? null : Number(value));
 const metrics = ["views", "reach", "likes", "comments", "saved", "shares", "profileViews", "followerCount"];
 
 export async function onRequestGet({ request, env }) {
@@ -46,9 +48,9 @@ export async function onRequestGet({ request, env }) {
     const current = aggregate(currentRows), previous = aggregate(previousRows);
     const posts = currentRows.filter((row) => row.entity_type === "media" || row.entity_type === "post").map((row) => ({
       date: row.snapshot_date, network: row.network, id: row.entity_id, name: row.name, publishedAt: row.published_at,
-      permalink: row.permalink, thumbnailUrl: row.thumbnail_url, views: number(row.total_views ?? row.views),
-      reach: number(row.reach ?? row.total_views), likes: number(row.likes), comments: number(row.comments),
-      saved: number(row.saved), shares: number(row.shares), metadata: (() => { try { return JSON.parse(row.metadata_json || "{}"); } catch { return {}; } })(),
+      permalink: row.permalink, thumbnailUrl: row.thumbnail_url, views: nullable(row.total_views ?? row.views),
+      reach: nullable(row.reach ?? row.total_views), likes: nullable(row.likes), comments: nullable(row.comments),
+      saved: nullable(row.saved), shares: nullable(row.shares), metadata: (() => { try { return JSON.parse(row.metadata_json || "{}"); } catch { return {}; } })(),
     }));
     const ids = posts.map((post) => post.id).filter((id) => /^\d{5,30}(?:_\d{5,30})?$/.test(id)).slice(0, 100);
     const leadsByAd = {};
