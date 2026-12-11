@@ -3,12 +3,15 @@ import { metaVersion, pauseForRateLimit, safeMetaError } from "../meta/_shared.j
 
 export { json, metaVersion, safeMetaError };
 
-const HOST = "graph.instagram.com";
+// Instagram API with Unified Login: Business Integration System User tokens
+// call the standard Facebook Graph API host, not graph.instagram.com.
+const HOST = "graph.facebook.com";
 
 export function configError(env) {
   const missing = [];
-  if (!env.INSTAGRAM_APP_ID) missing.push("INSTAGRAM_APP_ID");
-  if (!env.INSTAGRAM_APP_SECRET) missing.push("INSTAGRAM_APP_SECRET");
+  if (!env.META_APP_ID) missing.push("META_APP_ID");
+  if (!env.INSTAGRAM_CONFIG_ID) missing.push("INSTAGRAM_CONFIG_ID");
+  if (!env.META_APP_SECRET) missing.push("META_APP_SECRET");
   if (!env.META_VERIFY_TOKEN) missing.push("META_VERIFY_TOKEN");
   if (!/^[0-9a-f]{64}$/i.test(String(env.TOKEN_ENC_KEY || "").trim())) missing.push("TOKEN_ENC_KEY (64 hexadecimal characters)");
   if (!/^v\d+\.\d+$/.test(String(env.META_API_VERSION || "").trim())) missing.push("META_API_VERSION (set a currently supported Graph API version)");
@@ -32,21 +35,6 @@ export async function igRequest(version, path, params = {}, method = "GET") {
 
 export const igGet = igRequest;
 
-// The long-lived token exchange and refresh endpoints are not version-prefixed.
-export async function igRequestUnversioned(path, params = {}) {
-  const url = new URL(`https://${HOST}/${path.replace(/^\/+/, "")}`);
-  for (const [key, value] of Object.entries(params)) if (value != null) url.searchParams.set(key, String(value));
-  const response = await fetch(url, { headers: { accept: "application/json" } });
-  await pauseForRateLimit(response);
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error) {
-    const error = new Error(String(data?.error?.message || data?.error_message || "Instagram Graph API request failed").slice(0, 300));
-    error.code = data?.error?.code || response.status;
-    throw error;
-  }
-  return data;
-}
-
 export async function igList(version, path, params = {}, maxItems = 1000) {
   const first = new URL(`https://${HOST}/${version}/${path.replace(/^\/+/, "")}`);
   for (const [key, value] of Object.entries(params)) if (value != null) first.searchParams.set(key, String(value));
@@ -62,4 +50,12 @@ export async function igList(version, path, params = {}, maxItems = 1000) {
     next = data.paging?.next ? new URL(data.paging.next) : null;
   }
   return all;
+}
+
+// instagram_manage_insights is not granted by this app's Business Login
+// configuration; insights calls must fail soft rather than error the request.
+export function isPermissionError(error) {
+  const code = Number(error?.code);
+  if ([10, 200, 294, 299, 3918, 10800].includes(code)) return true;
+  return /permission/i.test(String(error?.message || ""));
 }

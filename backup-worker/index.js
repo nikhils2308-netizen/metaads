@@ -4,7 +4,6 @@ import { getMetaConnection, getSelectedMeta, persistMetaConnection } from "../li
 import { pauseForRateLimit } from "../functions/api/meta/_shared.js";
 import { syncMetaAnalytics } from "../lib/meta-analytics.js";
 import { syncMetaAds } from "../lib/meta-ads.js";
-import { refreshInstagramTokens } from "../lib/instagram-refresh.js";
 
 const GRAPH_HOST = "graph.facebook.com";
 const OVERLAP_MS = 2 * 60 * 60 * 1000;
@@ -105,12 +104,12 @@ async function runBackup(env) {
 export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "0 */3 * * *") {
-      ctx.waitUntil(Promise.allSettled([syncMetaAnalytics(env), syncMetaAds(env), refreshInstagramTokens(env)]).then((results) => {
-        const labels = ["meta_analytics_complete", "meta_ads_complete", "instagram_token_refresh_complete"];
-        const errors = ["Meta Analytics sync failed", "Meta Ads sync failed", "Instagram token refresh failed"];
+      ctx.waitUntil(Promise.allSettled([syncMetaAnalytics(env), syncMetaAds(env)]).then((results) => {
         for (const [index, result] of results.entries()) {
-          if (result.status === "rejected") console.error(errors[index], clean(result.reason?.message, 200));
-          else console.log(JSON.stringify({ event: labels[index], ...result.value }));
+          if (result.status === "rejected") console.error(index === 0 ? "Meta Analytics sync failed" : "Meta Ads sync failed", clean(result.reason?.message, 200));
+          else console.log(JSON.stringify(index === 0
+            ? { event: "meta_analytics_complete", ...result.value }
+            : { event: "meta_ads_complete", ...result.value }));
         }
       }));
       return;

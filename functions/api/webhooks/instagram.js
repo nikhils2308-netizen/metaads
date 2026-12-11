@@ -81,7 +81,7 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
-  const secret = String(env.INSTAGRAM_APP_SECRET || "");
+  const secret = String(env.META_APP_SECRET || "");
   if (secret.length < 16) return json(503, { error: "Instagram webhook is not configured" });
   const raw = new Uint8Array(await request.arrayBuffer());
   if (raw.length > 1024 * 1024) return json(413, { error: "Webhook payload is too large" });

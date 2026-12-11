@@ -1,6 +1,6 @@
 import { isEmailAllowed } from "../../../lib/verify.js";
-import { igGet, instagramText as clean, logInstagramActivity, upsertInstagramAccount, verifyInstagramState } from "../../../lib/instagram-connect.js";
-import { igRequestUnversioned, metaVersion, safeMetaError } from "./_shared.js";
+import { instagramText as clean, logInstagramActivity, upsertInstagramAccount, verifyInstagramState } from "../../../lib/instagram-connect.js";
+import { igGet, metaVersion, safeMetaError } from "./_shared.js";
 
 function redirect(origin, params) {
   const url = new URL(`${origin}/`);
@@ -27,30 +27,26 @@ export async function onRequestGet({ request, env }) {
   if (!/^v\d+\.\d+$/.test(version)) return redirect(origin, { ig: "error", message: "META_API_VERSION is not configured." });
   const redirectUri = `${origin}/api/instagram/callback`;
   try {
-    const exchangeBody = new URLSearchParams({
-      client_id: env.INSTAGRAM_APP_ID, client_secret: env.INSTAGRAM_APP_SECRET,
-      grant_type: "authorization_code", redirect_uri: redirectUri, code,
+    const tokenData = await igGet(version, "oauth/access_token", {
+      client_id: env.META_APP_ID, client_secret: env.META_APP_SECRET, redirect_uri: redirectUri, code,
     });
-    const shortResponse = await fetch("https://api.instagram.com/oauth/access_token", { method: "POST", body: exchangeBody });
-    const shortData = await shortResponse.json().catch(() => ({}));
-    const shortToken = String(shortData?.access_token || "");
-    const shortUserId = clean(shortData?.user_id, 160);
-    if (!shortResponse.ok || !shortToken || !shortUserId) return redirect(origin, { ig: "error", message: "Instagram did not return a valid authorization token." });
+    const token = String(tokenData?.access_token || "");
+    if (!token) return redirect(origin, { ig: "error", message: "Meta did not return a valid access token." });
 
-    // Not version-prefixed: https://graph.instagram.com/access_token?grant_type=ig_exchange_token
-    const longData = await igRequestUnversioned("access_token", {
-      grant_type: "ig_exchange_token", client_secret: env.INSTAGRAM_APP_SECRET, access_token: shortToken,
-    });
-    const longToken = String(longData?.access_token || "");
-    if (!longToken) return redirect(origin, { ig: "error", message: "Instagram did not return a long-lived token." });
-    const expiresAt = Date.now() + (Number(longData.expires_in) || 60 * 86400) * 1000;
+    const appToken = `${env.META_APP_ID}|${env.META_APP_SECRET}`;
+    const debug = await igGet(version, "debug_token", { input_token: token, access_token: appToken });
+    const scopes = Array.isArray(debug?.data?.scopes) ? debug.data.scopes.join(",") : "";
+    const expiresAtRaw = Number(debug?.data?.expires_at || 0);
+    const expiresAt = expiresAtRaw > 0 ? expiresAtRaw * 1000 : null; // 0 means the token never expires
 
-    const profile = await igGet(version, "me", { fields: "user_id,username,account_type,name", access_token: longToken });
-    const resolvedId = clean(profile?.user_id || profile?.id || shortUserId, 160);
+    const accounts = await igGet(version, "me/assigned_instagram_accounts", { fields: "id,username", access_token: token });
+    const account = Array.isArray(accounts?.data) ? accounts.data[0] : null;
+    if (!account?.id) return redirect(origin, { ig: "error", message: "No Instagram account is assigned to this Business Integration." });
+    const resolvedId = clean(account.id, 160);
 
     await upsertInstagramAccount(env.DB, {
-      email: state.email, igUserId: resolvedId, username: clean(profile?.username || "", 160),
-      accountType: clean(profile?.account_type || "", 40), token: longToken, expiresAt, env,
+      email: state.email, igUserId: resolvedId, username: clean(account.username || "", 160),
+      accountType: "", scopes, token, expiresAt, env,
     });
     await logInstagramActivity(env.DB, { email: state.email }, "instagram_connected", resolvedId);
     return redirect(origin, { ig: "connected" });

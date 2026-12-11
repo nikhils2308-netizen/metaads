@@ -318,8 +318,9 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="card sect"><h3>Views over time</h3><svg id="analyticsChart" viewBox="0 0 800 220" role="img" aria-label="Meta views over time" style="width:100%;height:auto;min-height:150px"></svg></div>
   <div class="card sect"><h3>Recent posts</h3><div class="scroll"><table id="analyticsPosts"></table></div></div>
   <div class="card sect" id="igAnalyticsCard" hidden>
-    <div class="acts" style="align-items:center"><h3 style="margin-right:auto">Instagram (Instagram Login)</h3><button id="btnIgRefresh">Refresh</button></div>
+    <div class="acts" style="align-items:center"><h3 style="margin-right:auto">Instagram</h3><button id="btnIgRefresh">Refresh</button></div>
     <p class="small" id="igAnalyticsStatus" role="status"></p>
+    <p class="small" id="igInsightsNote" role="status" hidden></p>
     <div id="igKpis" class="tiles" style="margin-top:14px"></div>
     <div id="igGrid" class="ig-grid" style="margin-top:16px"></div>
   </div>
@@ -403,7 +404,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
   </div>
   <div class="card sect" id="metaActivityCard" hidden><h3>Recent admin activity</h3><div id="metaActivity" class="small">Loading activity…</div></div>
   <div class="card sect">
-    <h3>Instagram (Instagram Login)</h3>
+    <h3>Instagram</h3>
     <p class="muted" id="igStatus">Checking connection…</p>
     <p class="small" id="igError" role="status"></p>
     <div class="acts" style="margin-top:14px">
@@ -1079,16 +1080,21 @@ function renderIgBody(){
 function renderIgAnalytics(){
   $('#igAnalyticsCard').hidden=!igData?.connection?.connected;
   if(!igData?.connection?.connected)return;
+  const note=igInsights?.note||igMedia?.insightsNote||'';
+  $('#igInsightsNote').hidden=!note;
+  $('#igInsightsNote').textContent=note;
   if(igInsights){
     const l7=igInsights.last7||{},l28=igInsights.last28||{};
     const cards=[[igInsights.followerCount,'Followers'],[l28.reach,'Reach (28d)'],[l28.views,'Views (28d)'],[l28.profileViews,'Profile views (28d)'],[l7.reach,'Reach (7d)'],[l7.views,'Views (7d)']];
-    $('#igKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${analyticsValue(value)}</b><span>${label}</span></div>`).join('');
+    $('#igKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${igInsights.available===false&&label!=='Followers'?'—':analyticsValue(value)}</b><span>${label}</span></div>`).join('');
   }
   const posts=igMedia?.items||[];
   $('#igGrid').innerHTML=posts.map(post=>{
     const label=(post.caption||'Instagram post').slice(0,140);
     const i=post.insights||{};
-    return`<div class="ig-card"><div class="ig-type">${esc(post.media_type||'POST')}</div><div class="ig-cap">${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</div><div class="ig-stats"><div><b>${analyticsValue(i.views)}</b>Views</div><div><b>${analyticsValue(i.reach)}</b>Reach</div><div><b>${analyticsValue(i.likes)}</b>Likes</div><div><b>${analyticsValue(i.comments)}</b>Comments</div><div><b>${analyticsValue(i.saved)}</b>Saved</div><div><b>${analyticsValue(i.shares)}</b>Shares</div></div></div>`;
+    const na=post.insightsAvailable===false;
+    const v=x=>na?'—':analyticsValue(x);
+    return`<div class="ig-card"><div class="ig-type">${esc(post.media_type||'POST')}</div><div class="ig-cap">${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</div><div class="ig-stats"><div><b>${v(i.views)}</b>Views</div><div><b>${v(i.reach)}</b>Reach</div><div><b>${analyticsValue(i.likes)}</b>Likes</div><div><b>${analyticsValue(i.comments)}</b>Comments</div><div><b>${v(i.saved)}</b>Saved</div><div><b>${v(i.shares)}</b>Shares</div></div></div>`;
   }).join('')||'<p class="muted">No Instagram posts yet.</p>';
 }
 async function loadIgInsightsAndMedia(force){
