@@ -1080,13 +1080,14 @@ function renderIgBody(){
 function renderIgAnalytics(){
   $('#igAnalyticsCard').hidden=!igData?.connection?.connected;
   if(!igData?.connection?.connected)return;
-  const note=igInsights?.note||igMedia?.insightsNote||'';
+  const insightsOff=igInsights?.insightsAvailable===false||igInsights?.available===false;
+  const note=igInsights?.insightsNote||igInsights?.note||igMedia?.insightsNote||'';
   $('#igInsightsNote').hidden=!note;
   $('#igInsightsNote').textContent=note;
   if(igInsights){
     const l7=igInsights.last7||{},l28=igInsights.last28||{};
     const cards=[[igInsights.followerCount,'Followers'],[l28.reach,'Reach (28d)'],[l28.views,'Views (28d)'],[l28.profileViews,'Profile views (28d)'],[l7.reach,'Reach (7d)'],[l7.views,'Views (7d)']];
-    $('#igKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${igInsights.available===false&&label!=='Followers'?'—':analyticsValue(value)}</b><span>${label}</span></div>`).join('');
+    $('#igKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${insightsOff&&label!=='Followers'?'—':analyticsValue(value)}</b><span>${label}</span></div>`).join('');
   }
   const posts=igMedia?.items||[];
   $('#igGrid').innerHTML=posts.map(post=>{
@@ -1098,14 +1099,17 @@ function renderIgAnalytics(){
   }).join('')||'<p class="muted">No Instagram posts yet.</p>';
 }
 async function loadIgInsightsAndMedia(force){
-  try{
-    const [media,insights]=await Promise.all([
-      window.admissionData.api(`/api/instagram/media${force?'?refresh=1':''}`),
-      window.admissionData.api(`/api/instagram/insights${force?'?refresh=1':''}`),
-    ]);
-    igMedia=media;igInsights=insights;renderIgAnalytics();
-    $('#igAnalyticsStatus').textContent=media.fetchedAt?`Updated ${new Date(media.fetchedAt).toLocaleString()}`:'';
-  }catch(error){$('#igAnalyticsStatus').textContent=error.message||'Could not load Instagram insights'}
+  // Load independently so an insights failure never hides the post grid.
+  const [media,insights]=await Promise.allSettled([
+    window.admissionData.api(`/api/instagram/media${force?'?refresh=1':''}`),
+    window.admissionData.api(`/api/instagram/insights${force?'?refresh=1':''}`),
+  ]);
+  igMedia=media.status==='fulfilled'?media.value:null;
+  igInsights=insights.status==='fulfilled'?insights.value:null;
+  renderIgAnalytics();
+  const problems=[media.status==='rejected'?(media.reason?.message||'Could not load Instagram posts'):'',insights.status==='rejected'?(insights.reason?.message||'Could not load Instagram insights'):''].filter(Boolean);
+  const updated=igMedia?.fetchedAt?`Updated ${new Date(igMedia.fetchedAt).toLocaleString()}`:'';
+  $('#igAnalyticsStatus').textContent=[updated,...problems].filter(Boolean).join(' · ');
 }
 function rInstagram(){
   if(!window.__authUser?.isAdmin)return;
@@ -1144,7 +1148,7 @@ function renderAnalytics(){
   $('#analyticsPosts').innerHTML=`<thead><tr>${headers.map(([key,label])=>`<th class="${key==='views'||key==='reach'||key==='likes'||key==='comments'||key==='leads'?'r':''}"><button class="ghost" data-analytics-sort="${key}">${label}${analyticsSort.key===key?(analyticsSort.direction>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>${posts.map(post=>{
     let image='';try{const u=new URL(post.thumbnailUrl);if(u.protocol==='https:')image=`<img src="${esc(u.href)}" alt="" loading="lazy" width="48" height="48" style="object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px">`}catch(_){ }
     const label=post.name.slice(0,110)||'Post';
-    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</td><td>${post.network==='instagram'?'Instagram':'Facebook'}</td><td class="r">${analyticsValue(post.views)}</td><td class="r">${analyticsValue(post.reach)}</td><td class="r">${analyticsValue(post.likes)}</td><td class="r">${analyticsValue(post.comments)}</td><td class="r">${analyticsValue(post.leads)}</td></tr>`
+    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</td><td>${['instagram','instagram_login'].includes(post.network)?'Instagram':'Facebook'}</td><td class="r">${analyticsValue(post.views)}</td><td class="r">${analyticsValue(post.reach)}</td><td class="r">${analyticsValue(post.likes)}</td><td class="r">${analyticsValue(post.comments)}</td><td class="r">${analyticsValue(post.leads)}</td></tr>`
   }).join('')||'<tr><td colspan="7" class="muted">No post snapshots for this period.</td></tr>'}</tbody>`;
 }
 function rAnalytics(){
