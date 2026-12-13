@@ -291,6 +291,19 @@ th,td{text-align:left;padding:12px 10px;border-top:1px solid light-dark(rgba(0,0
 td.r,th.r{text-align:right;white-space:nowrap}
 #bySrc tbody tr{cursor:pointer;transition:background-color .2s}#bySrc tbody tr:hover{background:var(--card2)}
 @media(max-width:600px){.funnel .fr{grid-template-columns:104px minmax(0,1fr) 34px}table{font-size:13px}}
+.posts-scroll{overflow-x:visible}
+.posts-scroll table{table-layout:fixed}
+.posts-scroll th:first-child,.posts-scroll td:first-child{width:auto;overflow:hidden}
+.posts-scroll .post-title{display:inline-block;max-width:calc(100% - 56px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.posts-scroll th:nth-child(2),.posts-scroll td:nth-child(2){width:72px}
+.posts-scroll th:nth-child(n+3),.posts-scroll td:nth-child(n+3){width:46px;padding-left:4px;padding-right:4px}
+.posts-scroll th.r{white-space:normal;font-size:11px;line-height:1.25}
+@media(max-width:700px){
+  .posts-scroll{overflow-x:auto}
+  .posts-scroll table{table-layout:auto;min-width:760px}
+  .posts-scroll th:nth-child(n+3),.posts-scroll td:nth-child(n+3){width:auto;padding-left:10px;padding-right:10px}
+  .posts-scroll th.r{white-space:nowrap;font-size:12px}
+}
 </style>
 <section class="view" id="v-reports" hidden>
   <div class="hero">
@@ -316,7 +329,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div id="analyticsStatus" class="small" role="status"></div>
   <div id="analyticsKpis" class="tiles"></div>
   <div class="card sect"><h3>Views over time</h3><svg id="analyticsChart" viewBox="0 0 800 220" role="img" aria-label="Meta views over time" style="width:100%;height:auto;min-height:150px"></svg></div>
-  <div class="card sect"><h3>Recent posts</h3><div class="scroll"><table id="analyticsPosts"></table></div></div>
+  <div class="card sect"><h3>Recent posts</h3><div class="scroll posts-scroll"><table id="analyticsPosts"></table></div></div>
   <div class="card sect" id="igAnalyticsCard" hidden>
     <div class="acts" style="align-items:center"><h3 style="margin-right:auto">Instagram</h3><button id="btnIgRefresh">Refresh</button></div>
     <p class="small" id="igAnalyticsStatus" role="status"></p>
@@ -407,9 +420,11 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <h3>Instagram</h3>
     <p class="muted" id="igStatus">Checking connection…</p>
     <p class="small" id="igError" role="status"></p>
+    <p class="small" id="igSubStatus" role="status"></p>
     <div class="acts" style="margin-top:14px">
       <button class="pri" id="btnIgConnect">Connect Instagram</button>
       <button id="btnIgDisconnect" hidden>Disconnect</button>
+      <button id="btnIgSubscribe" hidden>Subscribe webhooks</button>
       <span class="small">No Facebook Page is required; tokens stay encrypted in D1. Post and account insights are on the Analytics tab.</span>
     </div>
   </div>
@@ -657,7 +672,7 @@ const SOURCES=['WhatsApp','Website chat','Instagram','Meta ad form','Google ad',
 const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false,metaActivityLoaded=false;
-let igData=null,igLoading=false,igMedia=null,igInsights=null;
+let igData=null,igLoading=false,igMedia=null,igInsights=null,igSub=null,igSubLoading=false;
 let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
 let adsData=null,adsLoading=false;
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
@@ -1074,8 +1089,20 @@ function renderIgBody(){
   $('#igStatus').textContent=c.connected?`Connected to @${c.username||c.igUserId} (${c.accountType||'Instagram'}).`:'No Instagram account is connected yet.';
   $('#btnIgConnect').textContent=c.connected?'Reconnect Instagram':'Connect Instagram';
   $('#btnIgDisconnect').hidden=!c.connected;
+  $('#btnIgSubscribe').hidden=!c.connected;
   if(igData.missingConfig?.length)$('#igError').textContent='Add these environment variables to enable the connection: '+igData.missingConfig.join(', ');
   else $('#igError').textContent='';
+  if(!c.connected)$('#igSubStatus').textContent='';
+  else if(igSub?.error)$('#igSubStatus').textContent='Webhook subscription: '+igSub.error;
+  else if(!igSub)$('#igSubStatus').textContent='Checking webhook subscription…';
+  else $('#igSubStatus').textContent=igSub.subscribed?`Webhooks subscribed: ${(igSub.fields||[]).join(', ')}.`:'Webhooks are not subscribed yet.';
+}
+function loadIgSubStatus(){
+  if(igSubLoading)return;
+  igSubLoading=true;
+  window.admissionData.api('/api/instagram/subscribe').then(data=>{igSub=data;renderIgBody()})
+    .catch(error=>{igSub={error:error.message||'Could not load webhook subscription status'};renderIgBody()})
+    .finally(()=>{igSubLoading=false});
 }
 function renderIgAnalytics(){
   $('#igAnalyticsCard').hidden=!igData?.connection?.connected;
@@ -1118,7 +1145,7 @@ function rInstagram(){
     igLoading=true;$('#igStatus').textContent='Checking connection…';
     window.admissionData.api('/api/instagram/status').then(data=>{
       igData=data;renderIgBody();renderIgAnalytics();
-      if(data.connection?.connected)return loadIgInsightsAndMedia(false);
+      if(data.connection?.connected){loadIgSubStatus();return loadIgInsightsAndMedia(false)}
     }).catch(error=>{$('#igError').textContent=error.message||'Could not load the Instagram connection'}).finally(()=>{igLoading=false});
   }
   renderIgBody();renderIgAnalytics();
@@ -1173,7 +1200,8 @@ function renderAnalytics(){
   $('#analyticsPosts').innerHTML=`<thead><tr>${headers.map(([key,label])=>`<th class="${numericKeys.includes(key)?'r':''}"><button class="ghost" data-analytics-sort="${key}">${label}${analyticsSort.key===key?(analyticsSort.direction>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>${posts.map(post=>{
     let image='';try{const u=new URL(post.thumbnailUrl);if(u.protocol==='https:')image=`<img src="${esc(u.href)}" alt="" loading="lazy" width="48" height="48" style="object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px">`}catch(_){ }
     const label=String(post.name||'').slice(0,110)||'Post';
-    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</td><td>${['instagram','instagram_login'].includes(post.network)?'Instagram':'Facebook'}</td>${['views','reach','likes','comments','saved','shares'].map(key=>`<td class="r">${analyticsCell(post[key])}</td>`).join('')}<td class="r">${analyticsValue(post.leads)}</td></tr>`
+    const title=`<span class="post-title">${esc(label)}</span>`;
+    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${['instagram','instagram_login'].includes(post.network)?'Instagram':'Facebook'}</td>${['views','reach','likes','comments','saved','shares'].map(key=>`<td class="r">${analyticsCell(post[key])}</td>`).join('')}<td class="r">${analyticsValue(post.leads)}</td></tr>`
   }).join('')||'<tr><td colspan="9" class="muted">No post snapshots for this period.</td></tr>'}</tbody>`;
 }
 function rAnalytics(){
@@ -1303,8 +1331,13 @@ $('#btnIgConnect').onclick=async()=>{
 };
 $('#btnIgDisconnect').onclick=async()=>{
   const button=$('#btnIgDisconnect');button.disabled=true;$('#igError').textContent='';
-  try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igInsights=null;rInstagram();toast('Instagram disconnected')}
+  try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igInsights=null;igSub=null;rInstagram();toast('Instagram disconnected')}
   catch(e){$('#igError').textContent=e.message||'Could not disconnect Instagram'}finally{button.disabled=false}
+};
+$('#btnIgSubscribe').onclick=async()=>{
+  const button=$('#btnIgSubscribe');button.disabled=true;$('#igError').textContent='';
+  try{await window.admissionData.api('/api/instagram/subscribe',{method:'POST',body:'{}'});igSub=await window.admissionData.api('/api/instagram/subscribe');renderIgBody();toast('Instagram webhooks subscribed')}
+  catch(e){$('#igError').textContent=e.message||'Could not subscribe Instagram webhooks'}finally{button.disabled=false}
 };
 $('#btnIgRefresh').onclick=async()=>{
   const button=$('#btnIgRefresh');button.disabled=true;$('#igAnalyticsStatus').textContent='Refreshing Instagram posts and insights…';

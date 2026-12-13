@@ -1,6 +1,6 @@
 import { clean, json, safeEqual } from "./_shared.js";
 import { saveLead } from "../../../lib/leads.js";
-import { getInstagramAccount } from "../../../lib/instagram-connect.js";
+import { getInstagramAccount, logInstagramActivity } from "../../../lib/instagram-connect.js";
 
 const encoder = new TextEncoder();
 
@@ -57,6 +57,17 @@ async function ingestMessage(db, businessId, messageEvent) {
   await insertInboundMessage(db, leadId, `instagram_login:${message.mid}`, text, timestamp);
 }
 
+function deliveredFields(body) {
+  const fields = new Set();
+  for (const entry of Array.isArray(body?.entry) ? body.entry : []) {
+    if (Array.isArray(entry.messaging) && entry.messaging.length) fields.add("messages");
+    for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
+      if (change?.field) fields.add(clean(change.field, 40));
+    }
+  }
+  return [...fields];
+}
+
 async function ingestComment(db, businessId, change) {
   const value = change?.value || {};
   const commentId = clean(value.id, 300);
@@ -85,9 +96,15 @@ export async function onRequestPost({ request, env }) {
   if (secret.length < 16) return json(503, { error: "Instagram webhook is not configured" });
   const raw = new Uint8Array(await request.arrayBuffer());
   if (raw.length > 1024 * 1024) return json(413, { error: "Webhook payload is too large" });
-  if (!await validSignature(raw, request.headers.get("x-hub-signature-256"), secret)) return json(401, { error: "Invalid Instagram webhook signature" });
-  let body;
-  try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return json(400, { error: "Invalid Instagram webhook payload" }); }
+  const signatureValid = await validSignature(raw, request.headers.get("x-hub-signature-256"), secret);
+  let body = null;
+  try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { body = null; }
+  const objectName = clean(body?.object, 40) || "unknown";
+  const fields = deliveredFields(body).join(",") || "none";
+  await logInstagramActivity(env.DB, { email: "meta-webhook" }, "instagram_webhook_received",
+    `object=${objectName} field=${fields} sig=${signatureValid ? "valid" : "invalid"}`);
+  if (!signatureValid) return json(401, { error: "Invalid Instagram webhook signature" });
+  if (!body) return json(400, { error: "Invalid Instagram webhook payload" });
   if (body.object !== "instagram" || !Array.isArray(body.entry)) return json(200, { ok: true, ignored: true });
   const account = await getInstagramAccount(env.DB);
   if (!account?.ig_user_id) return json(200, { ok: true, ignored: true });

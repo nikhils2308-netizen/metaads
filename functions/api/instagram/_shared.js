@@ -1,4 +1,5 @@
 import { json } from "../../../lib/verify.js";
+import { saveSettings } from "../../../lib/leads.js";
 import { metaVersion, pauseForRateLimit, safeMetaError } from "../meta/_shared.js";
 
 export { json, metaVersion, safeMetaError };
@@ -50,6 +51,17 @@ export async function igList(version, path, params = {}, maxItems = 1000) {
     next = data.paging?.next ? new URL(data.paging.next) : null;
   }
   return all;
+}
+
+export const INSTAGRAM_WEBHOOK_FIELDS = "messages,comments";
+
+export async function subscribeInstagramWebhooks(env, igUserId, token) {
+  const result = await igRequest(metaVersion(env), `${encodeURIComponent(igUserId)}/subscribed_apps`,
+    { subscribed_fields: INSTAGRAM_WEBHOOK_FIELDS, access_token: token }, "POST");
+  if (result?.success === false) throw new Error("Meta did not confirm the Instagram webhook subscription");
+  const record = { subscribedAt: Date.now(), subscribedFields: INSTAGRAM_WEBHOOK_FIELDS.split(",") };
+  await saveSettings(env.DB, "instagram_webhook", record);
+  return record;
 }
 
 // instagram_manage_insights is not granted by this app's Business Login

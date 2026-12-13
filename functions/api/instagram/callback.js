@@ -1,6 +1,6 @@
 import { isEmailAllowed } from "../../../lib/verify.js";
 import { instagramText as clean, logInstagramActivity, upsertInstagramAccount, verifyInstagramState } from "../../../lib/instagram-connect.js";
-import { igGet, metaVersion, safeMetaError } from "./_shared.js";
+import { igGet, metaVersion, safeMetaError, subscribeInstagramWebhooks } from "./_shared.js";
 
 function redirect(origin, params) {
   const url = new URL(`${origin}/`);
@@ -49,6 +49,12 @@ export async function onRequestGet({ request, env }) {
       accountType: "", scopes, token, expiresAt, env,
     });
     await logInstagramActivity(env.DB, { email: state.email }, "instagram_connected", resolvedId);
+    try {
+      await subscribeInstagramWebhooks(env, resolvedId, token);
+      await logInstagramActivity(env.DB, { email: state.email }, "instagram_webhooks_subscribed", resolvedId);
+    } catch (error) {
+      await logInstagramActivity(env.DB, { email: state.email }, "instagram_webhooks_subscribe_failed", `${resolvedId}: ${safeMetaError(error)}`.slice(0, 160));
+    }
     return redirect(origin, { ig: "connected" });
   } catch (error) {
     return redirect(origin, { ig: "error", message: safeMetaError(error) });
