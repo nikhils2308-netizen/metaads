@@ -55,6 +55,7 @@ nav.tabs .n[hidden]{display:none}
     <a href="#reports" data-v="reports">Reports</a>
     <a href="#analytics" data-v="analytics">Analytics</a>
     <a href="#ads" data-v="ads">Ads</a>
+    <a href="#adstudio" data-v="adstudio">Ad Studio</a>
     <a href="#setup" data-v="setup">Setup</a>
     <a href="#meta" data-v="meta" id="navMeta" hidden>Connect Meta</a>
   </nav>
@@ -347,6 +348,51 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div id="adsStatus" class="small" role="status">Waiting for Meta Ads Insights snapshots.</div>
   <div id="adsKpis" class="tiles"></div>
   <div class="card sect"><h3>Ads Insights</h3><div class="scroll"><table id="adsTable"></table></div></div>
+</section>
+
+<style>
+.ring{position:relative;width:88px;height:88px;border-radius:50%;flex:none;background:conic-gradient(var(--blue) calc(var(--sc,0)*3.6deg),var(--soft) 0)}
+.ring::before{content:'';position:absolute;inset:9px;border-radius:50%;background:var(--card)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:23px;font-weight:700;letter-spacing:-.02em}
+.top-pick{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;padding:28px}
+.top-pick img{width:100%;height:220px;object-fit:cover;border-radius:16px;background:var(--soft);display:block}
+.top-pick .noimg{width:100%;height:220px;border-radius:16px;background:var(--soft)}
+@media(max-width:760px){.top-pick{grid-template-columns:1fr}.top-pick img,.top-pick .noimg{height:180px}}
+.adlist{overflow:hidden}
+.adrow{display:grid;grid-template-columns:56px minmax(0,1fr) 54px auto;gap:14px;align-items:center;padding:14px 20px}
+.adrow+.adrow{border-top:1px solid light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08))}
+.adrow img{width:56px;height:56px;border-radius:12px;object-fit:cover;background:var(--soft)}
+.adrow .noimg{width:56px;height:56px;border-radius:12px;background:var(--soft)}
+.ascore{position:relative;width:46px;height:46px;border-radius:50%;flex:none;background:conic-gradient(var(--blue) calc(var(--sc,0)*3.6deg),var(--soft) 0)}
+.ascore::before{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--card)}
+.ascore b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700}
+@media(max-width:700px){.adrow{grid-template-columns:48px minmax(0,1fr) 44px;padding:12px 16px}.adrow .adq{grid-column:2/4;margin-top:6px}}
+.copy-panel{display:grid;gap:14px}
+.lang-block{border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:10px}
+.lang-block h4{font-size:16px}
+.copy-line{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;background:var(--card2);border-radius:12px;padding:9px 13px}
+.copy-line span{white-space:pre-wrap;font-size:14px;line-height:1.4}
+.copy-line b{display:block;color:var(--mute);font-weight:600;font-size:12px;margin-bottom:2px}
+.copy-line button{flex:none;min-height:28px;padding:4px 12px;font-size:12px}
+.ad-copies .ac-row{padding:14px 20px;cursor:pointer}
+.ad-copies .ac-row+.ac-row{border-top:1px solid light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08))}
+.ad-copies .ac-body{padding:0 20px 16px}
+</style>
+<section class="view" id="v-adstudio" hidden>
+  <div class="hero">
+    <div class="eyebrow b">Boost advisor</div><h1>Ad Studio.</h1>
+    <p>See which Instagram posts are worth boosting, and write on-brand ad copy in English, Tamil or Tanglish.</p>
+    <div class="acts"><button class="pri" id="btnAdStudioRefresh">Refresh</button><button id="btnAdStudioCompose">Write ad copy</button><span class="small" id="adStudioUpdated"></span></div>
+  </div>
+  <div id="adStudioStatus" class="small" role="status"></div>
+  <div id="adStudioEmpty"></div>
+  <div id="adStudioTop"></div>
+  <div class="card adlist" id="adStudioList"></div>
+  <div class="card sect" id="adCopiesCard" style="margin-top:18px">
+    <h3>Saved copy</h3>
+    <p class="muted">Ad copy you've generated, saved automatically.</p>
+    <div class="ad-copies" id="adCopiesList" style="margin-top:12px"></div>
+  </div>
 </section>
 
 <style>
@@ -675,6 +721,7 @@ let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkR
 let igData=null,igLoading=false,igMedia=null,igInsights=null,igSub=null,igSubLoading=false;
 let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
 let adsData=null,adsLoading=false;
+let adStudioData=null,adStudioLoading=false,adCopiesData=null,adCopiesLoading=false,copyResult=null,copyBusy=false;
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
 window.addEventListener('admission-data-changed',()=>{reportData=null;reportLoading=false;reportGeneration++;if(view==='reports')rReports()});
 
@@ -763,7 +810,7 @@ function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},ads:rAds,setup:()=>{},chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
+  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},ads:rAds,adstudio:rAdStudio,setup:()=>{},chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -1243,8 +1290,118 @@ function rAds(){
   renderAds();
 }
 
+/* ---------- ad studio ---------- */
+const LANG_LABEL={en:'English',ta:'Tamil',tg:'Tanglish'};
+const EXAM_OPTIONS=['NEET','JEE','UPSC','Other'];
+function safeImgSrc(url){try{const u=new URL(url);return u.protocol==='https:'?u.href:''}catch{return''}}
+function copyLine(label,text){return `<div class="copy-line"><span><b>${esc(label)}</b>${esc(text)}</span><button data-copytext="${esc(text)}">Copy</button></div>`}
+function renderCopySets(copy){
+  return Object.entries(copy||{}).map(([lang,set])=>{
+    const lines=[...set.headlines.map((h,i)=>copyLine('Headline '+(i+1),h)),
+      ...set.primaryTexts.map((t,i)=>copyLine('Primary text '+(i+1),t)),
+      copyLine('Call to action',set.cta),copyLine('Hashtags',set.hashtags.join(' '))].join('');
+    const allText=[...set.headlines,...set.primaryTexts,set.cta,set.hashtags.join(' ')].join('\n\n');
+    return `<div class="lang-block"><h4>${esc(LANG_LABEL[lang]||lang)}</h4>${lines}<div class="acts"><button class="pri" data-copytext="${esc(allText)}">Copy all</button></div></div>`;
+  }).join('');
+}
+function openCopyPanel(post){
+  const prefillInst=profile?.name||'',prefillCity=profile?.city||'Chennai';
+  $('#modalBody').innerHTML=`<h2 style="font-size:22px;margin-bottom:12px">Write ad copy</h2>
+    <form id="copyForm" class="copy-panel">
+      <div class="form">
+        <label>Exam<select name="examSel">${EXAM_OPTIONS.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>
+        <label id="examOtherWrap" hidden>Exam name<input name="examOther" placeholder="e.g. Bank PO"></label>
+        <label>Institute name<input name="instituteName" value="${esc(prefillInst)}"></label>
+        <label>City<input name="city" value="${esc(prefillCity)}"></label>
+        <label>Offer (optional)<input name="offer" placeholder="e.g. Free demo class this week"></label>
+        <label>Tone<select name="tone"><option>Friendly</option><option>Urgent</option><option>Premium</option></select></label>
+        <label>Language<select name="language"><option value="en">English</option><option value="ta">Tamil</option><option value="tg">Tanglish</option><option value="all" selected>All three</option></select></label>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="includeRealResults" style="width:auto">Include real results (only text you type below is used — never invented)</label>
+      <label>Real results text<textarea name="realResultsText" rows="2" placeholder="e.g. 42 of our students cleared NEET in 2025" disabled></textarea></label>
+      ${post?`<p class="small">For post: ${esc((post.caption||'').slice(0,120)||'Instagram post')}</p>`:''}
+      <div class="acts"><button class="pri" type="submit">Generate</button><button type="button" id="mNo">Cancel</button></div>
+    </form>
+    <div id="copyOut"></div>`;
+  $('#modal').hidden=false;$('#scrim').hidden=false;$('#mNo').onclick=hideModal;
+  const form=$('#copyForm');
+  form.examSel.onchange=()=>{$('#examOtherWrap').hidden=form.examSel.value!=='Other'};
+  form.includeRealResults.onchange=()=>{form.realResultsText.disabled=!form.includeRealResults.checked};
+  form.onsubmit=async e=>{
+    e.preventDefault();if(copyBusy)return;copyBusy=true;
+    const btn=form.querySelector('button[type="submit"]');btn.disabled=true;btn.textContent='Generating…';
+    const exam=form.examSel.value==='Other'?(form.examOther.value.trim()||'Other'):form.examSel.value;
+    const payload={postId:post?.id||'',postCaption:post?.caption||'',exam,instituteName:form.instituteName.value.trim(),
+      city:form.city.value.trim(),offer:form.offer.value.trim(),tone:form.tone.value,language:form.language.value,
+      includeRealResults:form.includeRealResults.checked,realResultsText:form.realResultsText.value.trim()};
+    try{
+      const result=await window.admissionData.api('/api/adstudio/copy',{method:'POST',body:JSON.stringify(payload)});
+      $('#copyOut').innerHTML=renderCopySets(result.copy)+`<p class="small" style="margin-top:4px">Generated with ${result.generator==='ai'?'AI':'the built-in template engine'}. Saved under Saved copy.</p>`;
+      adCopiesData=null;rAdStudio();
+    }catch(error){$('#copyOut').innerHTML=`<p class="small">${esc(error.message||'Could not generate ad copy')}</p>`}
+    finally{copyBusy=false;btn.disabled=false;btn.textContent='Generate'}
+  };
+}
+function renderAdStudio(){
+  $('#btnAdStudioRefresh').hidden=!window.__authUser?.isAdmin;
+  if(!adStudioData){$('#adStudioStatus').textContent='Loading Instagram posts…';$('#adStudioTop').innerHTML='';$('#adStudioList').innerHTML='';$('#adStudioEmpty').innerHTML='';return}
+  if(!adStudioData.connected){
+    $('#adStudioStatus').textContent='';$('#adStudioTop').innerHTML='';$('#adStudioList').innerHTML='';
+    const link=window.__authUser?.isAdmin?'<div class="acts" style="justify-content:center;margin-top:12px"><button class="pri" id="btnAdStudioConnect">Connect Meta</button></div>':'<p class="small" style="text-align:center">Ask an admin to connect Instagram in Connect Meta.</p>';
+    $('#adStudioEmpty').innerHTML=`<div class="card empty">No Instagram account is connected yet. Connect Instagram to see boost recommendations.${link}</div>`;
+    const btn=$('#btnAdStudioConnect');if(btn)btn.onclick=()=>location.hash='#meta';
+    return;
+  }
+  $('#adStudioEmpty').innerHTML='';
+  const posts=adStudioData.posts||[];
+  $('#adStudioStatus').textContent=adStudioData.insightsNote||'';
+  $('#adStudioUpdated').textContent=adStudioData.fetchedAt?`Updated ${new Date(adStudioData.fetchedAt).toLocaleString()}`:'';
+  if(!posts.length){$('#adStudioTop').innerHTML='';$('#adStudioList').innerHTML='<div class="empty">No Instagram posts yet.</div>';return}
+  const top=posts[0],topImg=safeImgSrc(top.thumbnail);
+  $('#adStudioTop').innerHTML=`<div class="card top-pick">
+    ${topImg?`<img src="${esc(topImg)}" alt="">`:'<div class="noimg"></div>'}
+    <div>
+      <div class="acts" style="align-items:center;margin-bottom:10px"><span class="pill" style="background:var(--blue);color:#fff">Top pick</span><span class="pill">Best for ${esc(top.bestObjective)}</span>${top.insightsMissing?'<span class="pill warn">Insights missing</span>':''}</div>
+      <div class="acts" style="align-items:center;gap:18px">
+        <div class="ring" style="--sc:${top.score}"><b>${top.score}</b></div>
+        <div><div style="font-weight:600;font-size:17px;margin-bottom:4px">${esc((top.caption||'Instagram post').slice(0,140)||'Instagram post')}</div>
+        <div class="small">Reach ${analyticsValue(top.metrics.reach)} · Engagement ${top.metrics.engagementRatePct}% · Saves ${analyticsValue(top.metrics.saved)} · Shares ${analyticsValue(top.metrics.shares)}</div></div>
+      </div>
+      <p class="muted" style="margin-top:12px">${esc(top.why)}</p>
+      <div class="acts" style="margin-top:12px">${top.permalink?`<a class="btn" href="${esc(top.permalink)}" target="_blank" rel="noopener noreferrer">View post</a>`:''}<button class="pri" data-compose="${esc(top.id)}">Write ad copy</button></div>
+    </div>
+  </div>`;
+  $('#adStudioList').innerHTML=posts.map(post=>{
+    const image=safeImgSrc(post.thumbnail);
+    return `<div class="adrow">
+      ${image?`<img src="${esc(image)}" alt="">`:'<div class="noimg"></div>'}
+      <div><div style="font-weight:600">${esc((post.caption||'Instagram post').slice(0,90)||'Instagram post')}</div><div class="small">${esc(post.bestObjective)} · Reach ${analyticsValue(post.metrics.reach)} · Eng ${post.metrics.engagementRatePct}%${post.insightsMissing?' · insights missing':''}</div></div>
+      <div class="ascore" style="--sc:${post.score}"><b>${post.score}</b></div>
+      <div class="adq acts">${post.permalink?`<a class="btn" href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">View</a>`:''}<button data-compose="${esc(post.id)}">Write ad copy</button></div>
+    </div>`;
+  }).join('');
+}
+function renderAdCopies(){
+  const items=adCopiesData||[];
+  $('#adCopiesList').innerHTML=items.length?items.map((item,i)=>`<div><div class="ac-row" data-i="${i}"><b>${esc(item.exam||'Ad copy')}</b> <span class="small">· ${esc(item.tone)} · ${esc(item.language==='all'?'All languages':(LANG_LABEL[item.language]||item.language))} · ${esc(item.instituteName||'')}${item.city?' · '+esc(item.city):''} · ${esc(ago(item.createdAt))}</span></div><div class="ac-body" id="acBody${i}" hidden></div></div>`).join(''):'<p class="muted">Nothing saved yet. Generate ad copy from a post above.</p>';
+}
+function rAdStudio(){
+  if(!adStudioData&&!adStudioLoading){
+    adStudioLoading=true;$('#adStudioStatus').textContent='Loading Instagram posts…';
+    window.admissionData.api('/api/adstudio/recommend').then(data=>{adStudioData=data;renderAdStudio()})
+      .catch(error=>{$('#adStudioStatus').textContent=error.message||'Could not load Ad Studio'})
+      .finally(()=>{adStudioLoading=false});
+  }
+  if(!adCopiesData&&!adCopiesLoading){
+    adCopiesLoading=true;
+    window.admissionData.api('/api/adstudio/copy').then(data=>{adCopiesData=data.items||[];renderAdCopies()})
+      .catch(()=>{adCopiesData=[];renderAdCopies()}).finally(()=>{adCopiesLoading=false});
+  }
+  renderAdStudio();renderAdCopies();
+}
+
 /* ---------- wiring ---------- */
-const VIEWS=['inbox','chat','followups','pipeline','reports','analytics','ads','setup','meta'];
+const VIEWS=['inbox','chat','followups','pipeline','reports','analytics','ads','adstudio','setup','meta'];
 const route=()=>{const h=location.hash.slice(1);show(VIEWS.includes(h)?h:'inbox')};
 window.addEventListener('hashchange',route);
 $('#tiles').onclick=e=>{const b=e.target.closest('[data-tile]');if(!b)return;const k=b.dataset.tile;if(k==='fu'){location.hash='#followups';return}filter=filter===k?'all':k;rInbox()};
@@ -1286,6 +1443,19 @@ $('#btnAdsRefresh').onclick=async()=>{
   catch(error){$('#adsStatus').textContent=error.message||'Meta Ads refresh failed'}
   finally{button.disabled=false}
 };
+$('#btnAdStudioRefresh').onclick=async()=>{
+  const button=$('#btnAdStudioRefresh');button.disabled=true;$('#adStudioStatus').textContent='Refreshing Instagram posts…';
+  try{adStudioData=await window.admissionData.api('/api/adstudio/recommend?refresh=1');renderAdStudio();toast('Ad Studio refreshed')}
+  catch(error){$('#adStudioStatus').textContent=error.message||'Could not refresh Ad Studio'}
+  finally{button.disabled=false}
+};
+$('#btnAdStudioCompose').onclick=()=>openCopyPanel(null);
+const composeFrom=e=>{const b=e.target.closest('[data-compose]');if(b){const post=(adStudioData?.posts||[]).find(p=>p.id===b.dataset.compose);openCopyPanel(post||null)}};
+$('#adStudioTop').onclick=composeFrom;$('#adStudioList').onclick=composeFrom;
+$('#adCopiesList').onclick=e=>{const row=e.target.closest('.ac-row');if(!row)return;const i=+row.dataset.i;const body=$('#acBody'+i);const item=(adCopiesData||[])[i];if(!item)return;
+  if(body.hidden){body.innerHTML=renderCopySets(item.copy);body.hidden=false}else body.hidden=true};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copytext]');if(!b)return;
+  navigator.clipboard.writeText(b.dataset.copytext).then(()=>toast('Copied')).catch(()=>toast('Could not copy'))});
 $('#btnAdd').onclick=()=>db?addLeadForm():toast('Database not connected');
 $('#btnImport').onclick=()=>db?importForm():toast('Database not connected');
 $('#chForm').onsubmit=e=>{e.preventDefault();const t=$('#chIn').value.trim();if(!t)return;$('#chIn').value='';chatSend(t)};
