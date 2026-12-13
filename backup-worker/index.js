@@ -4,6 +4,7 @@ import { getMetaConnection, getSelectedMeta, persistMetaConnection } from "../li
 import { pauseForRateLimit } from "../functions/api/meta/_shared.js";
 import { syncMetaAnalytics } from "../lib/meta-analytics.js";
 import { syncMetaAds } from "../lib/meta-ads.js";
+import { runInstagramSync } from "../lib/instagram-sync.js";
 
 const GRAPH_HOST = "graph.facebook.com";
 const OVERLAP_MS = 2 * 60 * 60 * 1000;
@@ -114,8 +115,10 @@ export default {
       }));
       return;
     }
-    ctx.waitUntil(runBackup(env).catch((error) => {
-      console.error("Meta backup failed; watermark was not advanced", clean(error?.message, 200));
+    ctx.waitUntil(Promise.allSettled([runBackup(env), runInstagramSync(env, { actor: { email: "instagram-sync-cron" } })]).then(([backup, instagram]) => {
+      if (backup.status === "rejected") console.error("Meta backup failed; watermark was not advanced", clean(backup.reason?.message, 200));
+      if (instagram.status === "rejected") console.error("Instagram sync failed", clean(instagram.reason?.message, 200));
+      else console.log(JSON.stringify({ event: "instagram_sync_complete", ...instagram.value }));
     }));
   },
 };

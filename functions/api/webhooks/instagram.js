@@ -1,6 +1,5 @@
 import { clean, json, safeEqual } from "./_shared.js";
-import { saveLead } from "../../../lib/leads.js";
-import { getInstagramAccount, logInstagramActivity } from "../../../lib/instagram-connect.js";
+import { getInstagramAccount, logInstagramActivity, upsertInstagramLead } from "../../../lib/instagram-connect.js";
 
 const encoder = new TextEncoder();
 
@@ -16,20 +15,6 @@ async function validSignature(raw, signature, secret) {
     for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ (supplied[i] || 0);
     return diff === 0;
   } catch { return false; }
-}
-
-async function upsertInstagramLead(db, businessId, userId, { source, createdAt }) {
-  let row = await db.prepare(`SELECT id FROM leads WHERE platform = 'instagram_login' AND platform_user_id = ? AND platform_page_id = ? LIMIT 1`)
-    .bind(userId, businessId).first();
-  const leadId = row?.id || `instagram_login:${businessId}:${userId}`.slice(0, 160);
-  if (!row) {
-    await saveLead(db, leadId, {
-      id: leadId, name: "Instagram enquiry", source, stage: "new", score: 0,
-      platform: "instagram_login", platformUserId: userId, platformPageId: businessId, externalId: null,
-      createdAt, lastIn: createdAt, lastInboundAt: createdAt,
-    });
-  }
-  return leadId;
 }
 
 async function insertInboundMessage(db, leadId, clientKey, text, at) {
@@ -53,7 +38,7 @@ async function ingestMessage(db, businessId, messageEvent) {
   const timestamp = Number(messageEvent.timestamp) || Date.now();
   const text = clean(message.text || (message.attachments?.length ? "[Attachment]" : ""), 10000);
   if (!text) return;
-  const leadId = await upsertInstagramLead(db, businessId, userId, { source: "Instagram", createdAt: timestamp });
+  const { leadId } = await upsertInstagramLead(db, businessId, userId, { source: "Instagram", createdAt: timestamp });
   await insertInboundMessage(db, leadId, `instagram_login:${message.mid}`, text, timestamp);
 }
 
@@ -75,7 +60,7 @@ async function ingestComment(db, businessId, change) {
   const text = clean(value.text, 10000);
   if (!commentId || !fromId || !text) return;
   const timestamp = Date.now();
-  const leadId = await upsertInstagramLead(db, businessId, fromId, { source: "Instagram comment", createdAt: timestamp });
+  const { leadId } = await upsertInstagramLead(db, businessId, fromId, { source: "Instagram comment", createdAt: timestamp });
   await insertInboundMessage(db, leadId, `instagram_login:comment:${commentId}`, text, timestamp);
 }
 

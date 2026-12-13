@@ -126,6 +126,9 @@ label>input,label>select,label>textarea{margin-top:6px;color:var(--ink);font-wei
 .chip.custom{background:var(--blue);color:#fff}
 .pill.ig{background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4);color:#fff}
 .ig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.heatmap{display:grid;grid-template-columns:36px repeat(24,minmax(10px,1fr));gap:2px;min-width:560px}
+.heatmap .hcell{aspect-ratio:1;border-radius:3px}
+.heatmap .hlabel{font-size:11px;color:var(--mute);display:flex;align-items:center}
 .ig-card{background:var(--card2);border-radius:18px;padding:16px;display:grid;gap:8px;align-content:start}
 .ig-card .ig-cap{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.6em}
 .ig-card .ig-type{font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
@@ -337,6 +340,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <p class="small" id="igInsightsNote" role="status" hidden></p>
     <div id="igKpis" class="tiles" style="margin-top:14px"></div>
     <div id="igGrid" class="ig-grid" style="margin-top:16px"></div>
+    <div id="igBestTime" style="margin-top:20px"></div>
   </div>
 </section>
 <section class="view" id="v-ads" hidden>
@@ -467,11 +471,13 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <p class="muted" id="igStatus">Checking connection…</p>
     <p class="small" id="igError" role="status"></p>
     <p class="small" id="igSubStatus" role="status"></p>
+    <p class="small" id="igSyncStatus" role="status"></p>
     <div class="acts" style="margin-top:14px">
       <button class="pri" id="btnIgConnect">Connect Instagram</button>
       <button id="btnIgDisconnect" hidden>Disconnect</button>
       <button id="btnIgSubscribe" hidden>Subscribe webhooks</button>
-      <span class="small">No Facebook Page is required; tokens stay encrypted in D1. Post and account insights are on the Analytics tab.</span>
+      <button id="btnIgSync" hidden>Sync now</button>
+      <span class="small">No Facebook Page is required; tokens stay encrypted in D1. Post and account insights are on the Analytics tab. Comments and DMs sync automatically every few minutes.</span>
     </div>
   </div>
 </section>
@@ -719,6 +725,8 @@ const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false,metaActivityLoaded=false;
 let igData=null,igLoading=false,igMedia=null,igInsights=null,igSub=null,igSubLoading=false;
+let igSyncData=null,igSyncLoading=false,igBestTimeData=null,igBestTimeLoading=false;
+let igInboxItems=null,igInboxLoadingFor=null;
 let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
 let adsData=null,adsLoading=false;
 let adStudioData=null,adStudioLoading=false,adCopiesData=null,adCopiesLoading=false,copyResult=null,copyBusy=false;
@@ -889,12 +897,33 @@ function rReports(){
 }
 
 /* ---------- lead drawer ---------- */
-async function openLead(id){cur=id;$('#scrim').hidden=false;$('#drawer').hidden=false;rDrawer();countUp($('#drawer'));
+async function openLead(id){cur=id;igInboxItems=null;igInboxLoadingFor=null;$('#scrim').hidden=false;$('#drawer').hidden=false;rDrawer();countUp($('#drawer'));
   try{const snap=await db.collection('leads').doc(id).get();if(cur!==id||!snap.exists)return;const i=leads.findIndex(x=>x.id===id);if(i>=0)leads[i]={...leads[i],...snap.data()};rDrawer();countUp($('#drawer'))}
   catch(e){toast('Could not load conversation: '+(e.message||e.code))}}
 function closeLead(){cur=null;$('#scrim').hidden=true;$('#drawer').hidden=true}
+function loadIgInboxFor(leadId){
+  if(igInboxLoadingFor===leadId)return;
+  igInboxLoadingFor=leadId;
+  window.admissionData.api('/api/instagram/inbox?leadId='+encodeURIComponent(leadId)).then(data=>{
+    if(cur===leadId){igInboxItems=data.items||[];rDrawer()}
+  }).catch(()=>{if(cur===leadId){igInboxItems=[];rDrawer()}}).finally(()=>{if(igInboxLoadingFor===leadId)igInboxLoadingFor=null});
+}
+function renderIgInboxBlock(l){
+  const items=igInboxItems;
+  const list=items===null?'<p class="muted">Loading Instagram messages…</p>':
+    (items.length?items.map(it=>`<div class="msg in">${esc(it.text)}<small>${it.kind==='dm'?'DM':'Comment'} · ${esc(it.username||'Instagram user')} · ${esc(fmtWhen(it.at))}${it.repliedAt?' · Replied':''}</small></div>`).join(''):
+    '<p class="muted">No Instagram comments or DMs synced yet. Use Sync now in Connect Meta, or wait for the next automatic sync.</p>');
+  const latest=items&&items.length?items[items.length-1]:null;
+  const dmClosed=!!latest&&latest.kind==='dm'&&(now()-latest.at>=HR*24);
+  return `<div class="card tl"><h3 style="font-size:17px;margin-bottom:10px">Instagram</h3>
+    <div class="msgs" style="max-height:260px;border-radius:10px">${list}</div>
+    ${latest?`<label style="margin-top:10px">Reply<textarea id="igReply" rows="2" maxlength="2000" placeholder="Write a reply"></textarea></label>
+    <div class="acts" style="margin-top:8px"><button id="igSuggest">Suggest reply</button><button class="pri" id="igSend" ${dmClosed?'disabled':''}>Send</button>${dmClosed?`<span class="small">Outside Instagram's 24-hour window — reply in the Instagram app</span>`:''}</div>
+    <p class="small" id="igReplyOut"></p>`:''}</div>`;
+}
 function rDrawer(){
   const l=leads.find(x=>x.id===cur);if(!l){closeLead();return}
+  if(l.platform==='instagram_login'&&igInboxItems===null&&igInboxLoadingFor!==l.id)loadIgInboxFor(l.id);
   const s=score(l),t=temp(s),due=(+l.fee?.total||0)-(+l.fee?.paid||0);
   const dt=l.counselAt?new Date(l.counselAt-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
   $('#drawer').innerHTML=`<div class="dh"><span class="dot ${t}"></span><h2>${esc(l.name||'Unnamed enquiry')}</h2>${['instagram','instagram_login'].includes(l.platform)?'<span class="pill ig">Instagram</span>':''}<button id="dClose">Close</button></div>
@@ -920,10 +949,11 @@ function rDrawer(){
      <button id="dFee">Save fees</button></div>
    <div class="card tl"><h3 style="font-size:17px;margin-bottom:10px">Conversation</h3>
      <div class="msgs" style="max-height:340px;border-radius:10px">${(l.messages||[]).map(m=>`<div class="msg ${m.dir}">${esc(m.t)}<small>${esc(m.by||(m.dir==='in'?'Student':'Assistant'))} · ${esc(fmtWhen(m.at))}</small></div>`).join('')||'<span class="muted">No messages logged.</span>'}</div>
-     ${['messenger','instagram','instagram_login'].includes(l.platform)&&l.platformUserId?`<label style="margin-top:10px">Reply in ${l.platform==='messenger'?'Messenger':'Instagram'}<textarea id="metaReply" rows="2" maxlength="2000" placeholder="Write a reply"></textarea></label><div class="acts" style="margin-top:8px"><button class="pri" id="metaSend" ${!l.lastInboundAt||now()-l.lastInboundAt>=HR*24?'disabled':''}>Send reply</button><span class="small">${!l.lastInboundAt||now()-l.lastInboundAt>=HR*24?'24-hour reply window closed':'Replies are available for 24 hours after the student’s last message.'}</span></div>`:''}
+     ${['messenger','instagram'].includes(l.platform)&&l.platformUserId?`<label style="margin-top:10px">Reply in ${l.platform==='messenger'?'Messenger':'Instagram'}<textarea id="metaReply" rows="2" maxlength="2000" placeholder="Write a reply"></textarea></label><div class="acts" style="margin-top:8px"><button class="pri" id="metaSend" ${!l.lastInboundAt||now()-l.lastInboundAt>=HR*24?'disabled':''}>Send reply</button><span class="small">${!l.lastInboundAt||now()-l.lastInboundAt>=HR*24?'24-hour reply window closed':'Replies are available for 24 hours after the student’s last message.'}</span></div>`:''}
      <label style="margin-top:10px">Log a message<input id="dMsg" placeholder="What the student said or what you replied"></label>
      <div class="acts" style="margin-top:8px"><button id="dIn">Student said</button><button id="dOut">We replied</button>${sample?'<button id="dSug">Suggest a reply</button>':''}</div>
      <p class="small" id="dSugOut"></p></div>
+   ${l.platform==='instagram_login'?renderIgInboxBlock(l):''}
    <div class="acts"><button class="ghost" id="dDel" style="color:var(--hot)">Delete lead</button></div>
   </div>`;
   $('#dClose').onclick=closeLead;
@@ -937,6 +967,20 @@ function rDrawer(){
   $('#dIn').onclick=()=>logm('in');$('#dOut').onclick=()=>logm('out');
   if($('#metaSend'))$('#metaSend').onclick=async()=>{const button=$('#metaSend'),text=$('#metaReply').value.trim();if(!text)return;button.disabled=true;button.textContent='Sending…';const endpoint=l.platform==='instagram_login'?'/api/instagram/reply':'/api/messages/send';try{const result=await window.admissionData.api(endpoint,{method:'POST',body:JSON.stringify({leadId:l.id,text})});l.messages=(l.messages||[]).concat(result.message).slice(-80);l.lastOut=result.message.at;await db.collection('leads').doc(l.id).update({messages:l.messages,lastOut:l.lastOut});toast('Reply sent')}catch(error){toast(error.message||'Could not send reply')}finally{rDrawer()}};
   if($('#dSug'))$('#dSug').onclick=async()=>{$('#dSugOut').textContent='Thinking…';try{const r=await assistant(l,null);$('#dSugOut').textContent='Suggested: '+r.reply;$('#dMsg').value=r.reply}catch(e){$('#dSugOut').textContent='AI unavailable right now.'}};
+  if($('#igSuggest'))$('#igSuggest').onclick=async()=>{
+    const latestText=igInboxItems&&igInboxItems.length?igInboxItems[igInboxItems.length-1].text:'';
+    $('#igReplyOut').textContent='Thinking…';
+    try{const r=await assistant(l,latestText);$('#igReplyOut').textContent='Suggested: '+r.reply;$('#igReply').value=r.reply}
+    catch(e){$('#igReplyOut').textContent='AI unavailable right now.'}
+  };
+  if($('#igSend'))$('#igSend').onclick=async()=>{
+    const button=$('#igSend'),text=$('#igReply').value.trim();if(!text)return;
+    button.disabled=true;button.textContent='Sending…';
+    try{await window.admissionData.api('/api/instagram/inbox-reply',{method:'POST',body:JSON.stringify({leadId:l.id,text})});
+      toast('Reply sent');igInboxItems=null;loadIgInboxFor(l.id)}
+    catch(error){$('#igReplyOut').textContent=error.message||'Could not send reply'}
+    finally{button.disabled=false;button.textContent='Send'}
+  };
   $('#dDel').onclick=()=>ask(`Delete ${esc(l.name||'this lead')}? This removes the lead and its conversation and cannot be undone.`,'Delete',async()=>{await db.collection('leads').doc(l.id).delete();closeLead();toast('Lead deleted')});
 }
 
@@ -1137,12 +1181,22 @@ function renderIgBody(){
   $('#btnIgConnect').textContent=c.connected?'Reconnect Instagram':'Connect Instagram';
   $('#btnIgDisconnect').hidden=!c.connected;
   $('#btnIgSubscribe').hidden=!c.connected;
+  $('#btnIgSync').hidden=!c.connected;
   if(igData.missingConfig?.length)$('#igError').textContent='Add these environment variables to enable the connection: '+igData.missingConfig.join(', ');
   else $('#igError').textContent='';
   if(!c.connected)$('#igSubStatus').textContent='';
   else if(igSub?.error)$('#igSubStatus').textContent='Webhook subscription: '+igSub.error;
   else if(!igSub)$('#igSubStatus').textContent='Checking webhook subscription…';
   else $('#igSubStatus').textContent=igSub.subscribed?`Webhooks subscribed: ${(igSub.fields||[]).join(', ')}.`:'Webhooks are not subscribed yet.';
+  if(!c.connected)$('#igSyncStatus').textContent='';
+  else if(!igSyncData)$('#igSyncStatus').textContent='Checking inbox sync…';
+  else $('#igSyncStatus').textContent=igSyncData.lastSyncAt?`Last sync ${new Date(igSyncData.lastSyncAt).toLocaleString()}: ${igSyncData.newLeads||0} new lead(s), ${igSyncData.updatedLeads||0} updated, ${igSyncData.comments||0} comment(s), ${igSyncData.dms||0} DM(s).`:'Not synced yet.';
+}
+function loadIgSyncStatus(){
+  if(igSyncLoading)return;
+  igSyncLoading=true;
+  window.admissionData.api('/api/instagram/sync').then(data=>{igSyncData=data;renderIgBody()})
+    .catch(()=>{}).finally(()=>{igSyncLoading=false});
 }
 function loadIgSubStatus(){
   if(igSubLoading)return;
@@ -1171,6 +1225,31 @@ function renderIgAnalytics(){
     const v=x=>na?'—':analyticsValue(x);
     return`<div class="ig-card"><div class="ig-type">${esc(post.media_type||'POST')}</div><div class="ig-cap">${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</div><div class="ig-stats"><div><b>${v(i.views)}</b>Views</div><div><b>${v(i.reach)}</b>Reach</div><div><b>${analyticsValue(i.likes)}</b>Likes</div><div><b>${analyticsValue(i.comments)}</b>Comments</div><div><b>${v(i.saved)}</b>Saved</div><div><b>${v(i.shares)}</b>Shares</div></div></div>`;
   }).join('')||'<p class="muted">No Instagram posts yet.</p>';
+  renderIgBestTime();
+}
+function renderIgBestTime(){
+  const el=$('#igBestTime');if(!el)return;
+  if(!igBestTimeData){el.innerHTML='<p class="muted">Loading best-time insights…</p>';return}
+  const{heatmap,bestTimes,note}=igBestTimeData;
+  if(!igBestTimeData.connected||!heatmap?.length){el.innerHTML='';return}
+  const max=Math.max(1,...heatmap.flat());
+  const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const cells=heatmap.map((row,d)=>'<div class="hlabel">'+DAYS[d]+'</div>'+row.map(v=>{
+    const pct=v?Math.round(10+(v/max)*80):0;
+    const bg=v?`color-mix(in srgb,var(--blue) ${pct}%,var(--card2))`:'var(--card2)';
+    return `<div class="hcell" style="background:${bg}" title="${DAYS[d]} ${v?Math.round(v):0}"></div>`;
+  }).join('')).join('');
+  el.innerHTML=`<h3 style="font-size:19px;margin-bottom:6px">Best time to post (IST)</h3>
+    <p class="small">${bestTimes?.length?'Best times: '+esc(bestTimes.join(', ')):'Not enough post history yet to suggest times.'}</p>
+    ${note?`<p class="small">${esc(note)}</p>`:''}
+    <div class="scroll"><div class="heatmap" style="margin-top:10px">${cells}</div></div>`;
+}
+function loadIgBestTime(force){
+  if(igBestTimeLoading)return;
+  igBestTimeLoading=true;
+  window.admissionData.api('/api/instagram/best-time'+(force?'?refresh=1':'')).then(data=>{igBestTimeData=data;renderIgBestTime()})
+    .catch(()=>{igBestTimeData={connected:false,heatmap:[],bestTimes:[]};renderIgBestTime()})
+    .finally(()=>{igBestTimeLoading=false});
 }
 async function loadIgInsightsAndMedia(force){
   // Load independently so an insights failure never hides the post grid.
@@ -1192,7 +1271,7 @@ function rInstagram(){
     igLoading=true;$('#igStatus').textContent='Checking connection…';
     window.admissionData.api('/api/instagram/status').then(data=>{
       igData=data;renderIgBody();renderIgAnalytics();
-      if(data.connection?.connected){loadIgSubStatus();return loadIgInsightsAndMedia(false)}
+      if(data.connection?.connected){loadIgSubStatus();loadIgSyncStatus();loadIgBestTime();return loadIgInsightsAndMedia(false)}
     }).catch(error=>{$('#igError').textContent=error.message||'Could not load the Instagram connection'}).finally(()=>{igLoading=false});
   }
   renderIgBody();renderIgAnalytics();
@@ -1511,8 +1590,14 @@ $('#btnIgSubscribe').onclick=async()=>{
 };
 $('#btnIgRefresh').onclick=async()=>{
   const button=$('#btnIgRefresh');button.disabled=true;$('#igAnalyticsStatus').textContent='Refreshing Instagram posts and insights…';
-  try{await loadIgInsightsAndMedia(true);toast('Instagram insights refreshed')}
+  try{await loadIgInsightsAndMedia(true);igBestTimeData=null;loadIgBestTime(true);toast('Instagram insights refreshed')}
   catch(e){$('#igAnalyticsStatus').textContent=e.message||'Could not refresh Instagram insights'}finally{button.disabled=false}
+};
+$('#btnIgSync').onclick=async()=>{
+  const button=$('#btnIgSync');button.disabled=true;$('#igSyncStatus').textContent='Syncing Instagram comments and DMs…';
+  try{igSyncData=await window.admissionData.api('/api/instagram/sync',{method:'POST',body:'{}'});renderIgBody();
+    toast(`Synced: ${igSyncData.newLeads||0} new lead(s), ${igSyncData.updatedLeads||0} updated`)}
+  catch(e){$('#igSyncStatus').textContent=e.message||'Instagram sync failed'}finally{button.disabled=false}
 };
 $('#btnBrain').onclick=async()=>{const t=$('#siteText').value.trim();if(!t)return toast('Paste some website text first');if(!sample){$('#brainMsg').textContent='AI is not available in this view.';return}
   $('#brainMsg').textContent='Reading…';
@@ -1546,6 +1631,9 @@ route();
   db.collection('leads').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);$('#conn').textContent='Live';$('#conn').classList.add('live')}
     leads=s.docs.map(d=>({id:d.id,...d.data()}));render();if(cur){db.collection('leads').doc(cur).get().then(detail=>{if(detail.exists&&cur===detail.id){const i=leads.findIndex(l=>l.id===cur);if(i>=0)leads[i]={...leads[i],...detail.data()};rDrawer()}}).catch(()=>{})}},e=>{clearTimeout(timer);$('#conn').textContent='Database error: '+e.message});
   setInterval(()=>{if(!busy&&$('#drawer').hidden)render()},60000);
+  const syncInstagramInbox=()=>{window.admissionData.api('/api/instagram/sync',{method:'POST',body:'{}'}).catch(()=>{})};
+  syncInstagramInbox();
+  setInterval(syncInstagramInbox,3*60*1000);
 })();
 }
 </script>
