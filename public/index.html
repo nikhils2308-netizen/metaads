@@ -386,7 +386,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <textarea id="pFaq" rows="6" style="margin-top:14px" placeholder="Hostel, scholarship test, instalments, timings, study material, faculty…"></textarea>
     <p class="small">Don't add rank promises or results you can't prove. The assistant never promises outcomes.</p>
   </div>
-  <div class="card sect"><h3>Data</h3><div class="acts" style="margin-top:14px"><button id="btnCsv">Copy all leads as CSV</button><span class="small" id="dataMsg"></span></div></div>
+  <div class="card sect"><h3>Data</h3><div class="acts" style="margin-top:14px"><button id="btnCsv">Copy all leads as CSV</button><button id="btnDeleteSampleLeads" class="ghost" hidden>Delete sample leads</button><span class="small" id="dataMsg"></span></div></div>
   <div class="savebar"><button class="pri" id="btnSaveProf">Save setup</button></div>
 </section>
 <section class="view" id="v-meta" hidden>
@@ -698,6 +698,7 @@ const ENABLE_WHATSAPP_CHANNEL=false;
 const SOURCES=['Meta ad form','Instagram','Messenger','Website',...(ENABLE_WHATSAPP_CHANNEL?['WhatsApp']:[]),'Walk-in','Phone call','Referral','School seminar'];
 const HR=36e5, now=()=>Date.now();
 let db=null, ai=null, leads=[], profile=null, view='inbox', filter='all', cur=null;
+let sampleCleanupDone=false,sampleCleanupChecked=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false,metaActivityLoaded=false;
 let igData=null,igLoading=false,igMedia=null,igSub=null,igSubLoading=false;
 let igSyncData=null,igSyncLoading=false;
@@ -791,9 +792,10 @@ let pendingAnim=true;
 function show(v){view=v;pendingAnim=true;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));render()}
 function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length;
+  $('#btnDeleteSampleLeads').hidden=!window.__authUser?.isAdmin||sampleCleanupDone;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},adstudio:rAdStudio,setup:()=>{},meta:()=>{rMeta();rInstagram()}})[view]();
+  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},adstudio:rAdStudio,setup:checkSampleCleanup,meta:()=>{rMeta();rInstagram()}})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -1566,6 +1568,44 @@ $('#btnBrain').onclick=async()=>{const t=$('#siteText').value.trim();if(!t)retur
 $('#btnMore').onclick=async()=>{const b=$('#btnMore');b.disabled=true;try{await window.admissionData.loadMoreLeads()}catch(e){toast('Could not load older leads: '+(e.message||e.code))}finally{b.disabled=false;b.hidden=!window.admissionData.hasMoreLeads}};
 $('#btnCsv').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';$('#dataMsg').textContent='Loading leads…';
   try{const all=await window.admissionData.fetchAllLeads();const csv=['Name,Phone,Course,Exam,Class,Source,Stage,Score,Fee total,Fee paid,Created'].concat(all.map(l=>[l.name,l.phone,l.course,l.exam,l.classStage,l.source,SL[l.stage],score(l),l.fee?.total||0,l.fee?.paid||0,new Date(l.createdAt).toLocaleDateString('en-IN')].map(q).join(','))).join('\n');await navigator.clipboard.writeText(csv);$('#dataMsg').textContent=all.length+' leads copied. Paste into Excel or Sheets.'}catch(e){$('#dataMsg').textContent='Copy was blocked or the leads could not be loaded.'}};
+function sampleLeadIds(all){
+  const normal=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+  const whatsapp=l=>normal(l.source)==='whatsapp'||normal(l.platform)==='whatsapp';
+  const named=all.filter(l=>whatsapp(l)&&normal(l.name)==='peacock & lion');
+  const unnamed=all.filter(l=>whatsapp(l)&&/^(?:unnamed(?: enquiry| lead)?|unknown)?$/.test(normal(l.name))&&/\bjee\b/i.test([l.exam,l.course].join(' ')));
+  if(named.length>1||unnamed.length>1)throw new Error('Multiple matching leads found. Review them individually.');
+  return [...named,...unnamed].map(l=>l.id);
+}
+async function checkSampleCleanup(){
+  if(!window.__authUser?.isAdmin||sampleCleanupChecked||!window.admissionData)return;
+  sampleCleanupChecked=true;
+  try{
+    if(!sampleLeadIds(await window.admissionData.fetchAllLeads()).length){
+      sampleCleanupDone=true;$('#btnDeleteSampleLeads').hidden=true;
+    }
+  }catch(_){ /* Leave the button available so the admin can retry. */ }
+}
+$('#btnDeleteSampleLeads').onclick=async()=>{
+  const button=$('#btnDeleteSampleLeads'),status=$('#dataMsg');
+  button.disabled=true;status.textContent='Checking sample leads…';
+  try{
+    const all=await window.admissionData.fetchAllLeads(),ids=sampleLeadIds(all);
+    if(!ids.length){sampleCleanupDone=true;button.hidden=true;status.textContent='No matching sample leads remain.';return}
+    status.textContent='';
+    const labels=ids.map(id=>{const lead=all.find(l=>l.id===id);return esc(lead.name||'Unnamed JEE')}).join(', ');
+    ask('Permanently delete these WhatsApp leads and their conversations? '+labels,'Delete sample leads',async()=>{
+      button.disabled=true;
+      try{
+        const current=sampleLeadIds(await window.admissionData.fetchAllLeads());
+        if(current.some(id=>!ids.includes(id)))throw new Error('Matching leads changed. Review them again.');
+        for(const id of current)await db.collection('leads').doc(id).delete();
+        sampleCleanupDone=true;button.hidden=true;status.textContent=current.length+' sample lead(s) deleted.';
+      }catch(error){status.textContent=error.message||'Could not delete sample leads.'}
+      finally{button.disabled=false}
+    });
+  }catch(error){status.textContent=error.message||'Could not check sample leads.'}
+  finally{button.disabled=false}
+};
 
 /* ---------- boot ---------- */
 (()=>{
