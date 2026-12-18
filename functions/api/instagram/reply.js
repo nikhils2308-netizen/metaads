@@ -22,9 +22,10 @@ export async function onRequestPost({ request, env }) {
       return json(400, { error: "This lead does not have a connected Instagram conversation" });
     if (!lead.last_inbound_at || Date.now() - lead.last_inbound_at >= DAY_MS)
       return json(409, { error: "The 24-hour reply window has closed. Use the WhatsApp click-to-chat link or contact the student through another consented channel." });
-    const connected = await getConnectedInstagram(env.DB, env);
+    // Reply from the account the student wrote to, never from another one.
+    const connected = await getConnectedInstagram(env.DB, env, lead.platform_page_id || undefined);
     if (!connected) return json(503, { error: "Connect Instagram before sending replies" });
-    if (lead.platform_page_id !== connected.igUserId) return json(403, { error: "This conversation is not for the connected Instagram account" });
+    if (lead.platform_page_id !== connected.igUserId) return json(403, { error: "The Instagram account for this conversation is no longer connected" });
     const version = metaVersion(env);
     if (!/^v\d+\.\d+$/.test(version)) return json(503, { error: "META_API_VERSION is not configured" });
     const url = new URL(`https://graph.facebook.com/${version}/${encodeURIComponent(connected.igUserId)}/messages`);

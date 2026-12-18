@@ -335,7 +335,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="card sect"><h3>Views over time</h3><svg id="analyticsChart" viewBox="0 0 800 220" role="img" aria-label="Meta views over time" style="width:100%;height:auto;min-height:150px"></svg></div>
   <div class="card sect"><h3>Recent posts</h3><div class="scroll posts-scroll"><table id="analyticsPosts"></table></div></div>
   <div class="card sect" id="igAnalyticsCard" hidden>
-    <div class="acts" style="align-items:center"><h3 style="margin-right:auto">Instagram</h3><button id="btnIgRefresh">Refresh</button></div>
+    <div class="acts" style="align-items:center"><h3 style="margin-right:auto">Instagram</h3><select id="igAccountSel" aria-label="Instagram account" hidden></select><button id="btnIgRefresh">Refresh</button></div>
     <p class="small" id="igAnalyticsStatus" role="status"></p>
     <p class="small" id="igInsightsNote" role="status" hidden></p>
     <div id="igKpis" class="tiles" style="margin-top:14px"></div>
@@ -386,7 +386,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="hero">
     <div class="eyebrow b">Boost advisor</div><h1>Ad Studio.</h1>
     <p>See which Instagram posts are worth boosting, and write on-brand ad copy in English, Tamil or Tanglish.</p>
-    <div class="acts"><button class="pri" id="btnAdStudioRefresh">Refresh</button><button id="btnAdStudioCompose">Write ad copy</button><span class="small" id="adStudioUpdated"></span></div>
+    <div class="acts"><select id="adAccountSel" aria-label="Instagram account" hidden></select><button class="pri" id="btnAdStudioRefresh">Refresh</button><button id="btnAdStudioCompose">Write ad copy</button><span class="small" id="adStudioUpdated"></span></div>
   </div>
   <div id="adStudioStatus" class="small" role="status"></div>
   <div id="adStudioEmpty"></div>
@@ -469,6 +469,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="card sect">
     <h3>Instagram</h3>
     <p class="muted" id="igStatus">Checking connection…</p>
+    <div id="igAccountList" class="small" style="margin-top:8px"></div>
     <p class="small" id="igError" role="status"></p>
     <p class="small" id="igSubStatus" role="status"></p>
     <p class="small" id="igSyncStatus" role="status"></p>
@@ -477,7 +478,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
       <button id="btnIgDisconnect" hidden>Disconnect</button>
       <button id="btnIgSubscribe" hidden>Subscribe webhooks</button>
       <button id="btnIgSync" hidden>Sync now</button>
-      <span class="small">No Facebook Page is required; tokens stay encrypted in D1. Post and account insights are on the Analytics tab. Comments and DMs sync automatically every few minutes.</span>
+      <span class="small">Connect as many Instagram accounts as you manage: each login can share one or more accounts. No Facebook Page is required; tokens stay encrypted in D1. Comments and DMs from every account sync automatically every few minutes.</span>
     </div>
   </div>
 </section>
@@ -727,6 +728,14 @@ let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkR
 let igData=null,igLoading=false,igMedia=null,igInsights=null,igSub=null,igSubLoading=false;
 let igSyncData=null,igSyncLoading=false,igBestTimeData=null,igBestTimeLoading=false;
 let igInboxItems=null,igInboxLoadingFor=null;
+// Several Instagram accounts can be connected; igAccount is the one being viewed ('' = default).
+let igAccount=(()=>{try{return localStorage.getItem('igAccount')||''}catch{return''}})();
+function igAccounts(){return igData?.accounts||[]}
+function igQ(extra){const q=new URLSearchParams();if(igAccount)q.set('account',igAccount);for(const[k,v]of Object.entries(extra||{}))if(v)q.set(k,v);const t=q.toString();return t?'?'+t:''}
+function igAccountName(id){const a=igAccounts().find(x=>x.igUserId===id);return a?'@'+(a.username||a.igUserId):''}
+function setIgAccount(id){igAccount=id||'';try{localStorage.setItem('igAccount',igAccount)}catch{}igMedia=null;igInsights=null;igSub=null;igBestTimeData=null;adStudioData=null;
+  igData=null;if(view==='meta'||view==='analytics')rInstagram();if(view==='adstudio')rAdStudio()}
+function igAccountOptions(){const list=igAccounts();const sel=igData?.connection?.igUserId||'';return list.map(a=>`<option value="${esc(a.igUserId)}"${a.igUserId===sel?' selected':''}>@${esc(a.username||a.igUserId)}</option>`).join('')}
 let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
 let adsData=null,adsLoading=false;
 let adStudioData=null,adStudioLoading=false,adCopiesData=null,adCopiesLoading=false,copyResult=null,copyBusy=false;
@@ -847,7 +856,7 @@ function rInbox(){
   $('#sampleNote').hidden=true;
   $('#leadList').innerHTML=L.length?L.map(l=>{const s=score(l),t=temp(s);return`<div class="row" data-id="${esc(l.id)}" tabindex="0">
     <span class="dot ${t}" title="${t}"></span>
-    <div><div class="nm">${esc(l.name||'Unnamed enquiry')}${['instagram','instagram_login'].includes(l.platform)?' <span class="pill ig">Instagram</span>':''}${l.sample?' <span class="small">· sample</span>':''}</div><div class="sub">${esc([igKindLabel(l),l.course||l.exam,l.classStage,l.city].filter(Boolean).join(' · ')||'Course not captured yet')}</div></div>
+    <div><div class="nm">${esc(l.name||'Unnamed enquiry')}${['instagram','instagram_login'].includes(l.platform)?' <span class="pill ig">Instagram</span>':''}${l.platform==='instagram_login'&&igAccounts().length>1&&igAccountName(l.platformPageId)?' <span class="small">· '+esc(igAccountName(l.platformPageId))+'</span>':''}${l.sample?' <span class="small">· sample</span>':''}</div><div class="sub">${esc([igKindLabel(l),l.course||l.exam,l.classStage,l.city].filter(Boolean).join(' · ')||'Course not captured yet')}</div></div>
     <div class="c3"><span class="pill">${esc(SL[l.stage]||l.stage)}</span>${waiting(l)?' <span class="pill warn">Reply due</span>':''}</div>
     <div class="c4 sub">${esc(l.source||'')} · ${ago(l.lastIn||l.createdAt)}</div>
     <div class="c5"><div class="bar"><i class="${t}" style="width:${s}%"></i></div><span class="small">Score ${s}</span></div>
@@ -1178,9 +1187,13 @@ function rMeta(){
 function renderIgBody(){
   if(!igData)return;
   const c=igData.connection||{connected:false};
-  $('#igStatus').textContent=c.connected?`Connected to @${c.username||c.igUserId} (${c.accountType||'Instagram'}).`:'No Instagram account is connected yet.';
-  $('#btnIgConnect').textContent=c.connected?'Reconnect Instagram':'Connect Instagram';
-  $('#btnIgDisconnect').hidden=!c.connected;
+  const list=igAccounts();
+  $('#igStatus').textContent=!c.connected?'No Instagram account is connected yet.':list.length>1?`${list.length} Instagram accounts connected. Webhooks below are for @${c.username||c.igUserId}.`:`Connected to @${c.username||c.igUserId} (${c.accountType||'Instagram'}).`;
+  $('#igAccountList').innerHTML=list.length?`<table class="small" style="width:100%;border-collapse:collapse">${list.map(a=>`<tr style="border-top:1px solid var(--line,#e5e5ea)"><td style="padding:6px 0"><b>@${esc(a.username||a.igUserId)}</b>${a.igUserId===c.igUserId?' <span class="pill">viewing</span>':''}</td><td style="padding:6px 0">connected ${a.connectedAt?new Date(a.connectedAt).toLocaleDateString('en-IN'):''}${a.connectedBy?' by '+esc(a.connectedBy):''}</td><td style="padding:6px 0;text-align:right">${a.igUserId===c.igUserId?'':`<button data-ig-view="${esc(a.igUserId)}">View</button> `}<button data-ig-disconnect="${esc(a.igUserId)}">Disconnect</button></td></tr>`).join('')}</table>`:'';
+  $('#igAccountList').querySelectorAll('[data-ig-view]').forEach(b=>b.onclick=()=>setIgAccount(b.dataset.igView));
+  $('#igAccountList').querySelectorAll('[data-ig-disconnect]').forEach(b=>b.onclick=()=>disconnectIgAccount(b.dataset.igDisconnect,b));
+  $('#btnIgConnect').textContent=c.connected?'+ Connect another Instagram':'Connect Instagram';
+  $('#btnIgDisconnect').hidden=true;
   $('#btnIgSubscribe').hidden=!c.connected;
   $('#btnIgSync').hidden=!c.connected;
   if(igData.missingConfig?.length)$('#igError').textContent='Add these environment variables to enable the connection: '+igData.missingConfig.join(', ');
@@ -1191,7 +1204,7 @@ function renderIgBody(){
   else $('#igSubStatus').textContent=igSub.subscribed?`Webhooks subscribed: ${(igSub.fields||[]).join(', ')}.`:'Webhooks are not subscribed yet.';
   if(!c.connected)$('#igSyncStatus').textContent='';
   else if(!igSyncData)$('#igSyncStatus').textContent='Checking inbox sync…';
-  else $('#igSyncStatus').textContent=igSyncData.lastSyncAt?`Last sync ${new Date(igSyncData.lastSyncAt).toLocaleString()}: ${igSyncData.newLeads||0} new lead(s), ${igSyncData.updatedLeads||0} updated, ${igSyncData.comments||0} comment(s), ${igSyncData.dms||0} DM(s).`:'Not synced yet.';
+  else $('#igSyncStatus').textContent=igSyncData.lastSyncAt?`Last sync ${new Date(igSyncData.lastSyncAt).toLocaleString()}${igSyncData.accounts?.length>1?` (${igSyncData.accounts.length} accounts)`:''}: ${igSyncData.newLeads||0} new lead(s), ${igSyncData.updatedLeads||0} updated, ${igSyncData.comments||0} comment(s), ${igSyncData.dms||0} DM(s).${igSyncData.errors?.length?' Problems: '+igSyncData.errors.slice(0,3).join('; '):''}`:'Not synced yet.';
 }
 function loadIgSyncStatus(){
   if(igSyncLoading)return;
@@ -1202,13 +1215,14 @@ function loadIgSyncStatus(){
 function loadIgSubStatus(){
   if(igSubLoading)return;
   igSubLoading=true;
-  window.admissionData.api('/api/instagram/subscribe').then(data=>{igSub=data;renderIgBody()})
+  window.admissionData.api('/api/instagram/subscribe'+igQ()).then(data=>{igSub=data;renderIgBody()})
     .catch(error=>{igSub={error:error.message||'Could not load webhook subscription status'};renderIgBody()})
     .finally(()=>{igSubLoading=false});
 }
 function renderIgAnalytics(){
   $('#igAnalyticsCard').hidden=!igData?.connection?.connected;
   if(!igData?.connection?.connected)return;
+  const sel=$('#igAccountSel');sel.hidden=igAccounts().length<2;sel.innerHTML=igAccountOptions();
   const insightsOff=igInsights?.insightsAvailable===false||igInsights?.available===false;
   const note=igInsights?.insightsNote||igInsights?.note||igMedia?.insightsNote||'';
   $('#igInsightsNote').hidden=!note;
@@ -1248,15 +1262,15 @@ function renderIgBestTime(){
 function loadIgBestTime(force){
   if(igBestTimeLoading)return;
   igBestTimeLoading=true;
-  window.admissionData.api('/api/instagram/best-time'+(force?'?refresh=1':'')).then(data=>{igBestTimeData=data;renderIgBestTime()})
+  window.admissionData.api('/api/instagram/best-time'+igQ({refresh:force?'1':''})).then(data=>{igBestTimeData=data;renderIgBestTime()})
     .catch(()=>{igBestTimeData={connected:false,heatmap:[],bestTimes:[]};renderIgBestTime()})
     .finally(()=>{igBestTimeLoading=false});
 }
 async function loadIgInsightsAndMedia(force){
   // Load independently so an insights failure never hides the post grid.
   const [media,insights]=await Promise.allSettled([
-    window.admissionData.api(`/api/instagram/media${force?'?refresh=1':''}`),
-    window.admissionData.api(`/api/instagram/insights${force?'?refresh=1':''}`),
+    window.admissionData.api('/api/instagram/media'+igQ({refresh:force?'1':''})),
+    window.admissionData.api('/api/instagram/insights'+igQ({refresh:force?'1':''})),
   ]);
   igMedia=media.status==='fulfilled'?media.value:null;
   igInsights=insights.status==='fulfilled'?insights.value:null;
@@ -1270,8 +1284,10 @@ function rInstagram(){
   if(!window.__authUser?.isAdmin)return;
   if(!igData&&!igLoading){
     igLoading=true;$('#igStatus').textContent='Checking connection…';
-    window.admissionData.api('/api/instagram/status').then(data=>{
-      igData=data;renderIgBody();renderIgAnalytics();
+    window.admissionData.api('/api/instagram/status'+igQ()).then(data=>{
+      igData=data;
+      if(igAccount&&!(data.accounts||[]).some(a=>a.igUserId===igAccount)){igAccount='';try{localStorage.removeItem('igAccount')}catch{}}
+      renderIgBody();renderIgAnalytics();
       if(data.connection?.connected){loadIgSubStatus();loadIgSyncStatus();loadIgBestTime();return loadIgInsightsAndMedia(false)}
     }).catch(error=>{$('#igError').textContent=error.message||'Could not load the Instagram connection'}).finally(()=>{igLoading=false});
   }
@@ -1465,10 +1481,17 @@ function renderAdCopies(){
   const items=adCopiesData||[];
   $('#adCopiesList').innerHTML=items.length?items.map((item,i)=>`<div><div class="ac-row" data-i="${i}"><b>${esc(item.exam||'Ad copy')}</b> <span class="small">· ${esc(item.tone)} · ${esc(item.language==='all'?'All languages':(LANG_LABEL[item.language]||item.language))} · ${esc(item.instituteName||'')}${item.city?' · '+esc(item.city):''} · ${esc(ago(item.createdAt))}</span></div><div class="ac-body" id="acBody${i}" hidden></div></div>`).join(''):'<p class="muted">Nothing saved yet. Generate ad copy from a post above.</p>';
 }
+// Ad Studio shows one Instagram account at a time; the picker appears with 2+ accounts.
+function renderAdAccountSel(){
+  const sel=$('#adAccountSel');if(!sel)return;
+  const show=()=>{const list=igAccounts();sel.hidden=list.length<2;const cur=adStudioData?.igUserId||'';sel.innerHTML=list.map(a=>`<option value="${esc(a.igUserId)}"${a.igUserId===cur?' selected':''}>@${esc(a.username||a.igUserId)}</option>`).join('')};
+  if(igData||!window.__authUser?.isAdmin)return show();
+  window.admissionData.api('/api/instagram/status'+igQ()).then(data=>{igData=data;show()}).catch(()=>{});
+}
 function rAdStudio(){
   if(!adStudioData&&!adStudioLoading){
     adStudioLoading=true;$('#adStudioStatus').textContent='Loading Instagram posts…';
-    window.admissionData.api('/api/adstudio/recommend').then(data=>{adStudioData=data;renderAdStudio()})
+    window.admissionData.api('/api/adstudio/recommend'+igQ()).then(data=>{adStudioData=data;renderAdStudio();renderAdAccountSel()})
       .catch(error=>{$('#adStudioStatus').textContent=error.message||'Could not load Ad Studio'})
       .finally(()=>{adStudioLoading=false});
   }
@@ -1525,11 +1548,12 @@ $('#btnAdsRefresh').onclick=async()=>{
 };
 $('#btnAdStudioRefresh').onclick=async()=>{
   const button=$('#btnAdStudioRefresh');button.disabled=true;$('#adStudioStatus').textContent='Refreshing Instagram posts…';
-  try{adStudioData=await window.admissionData.api('/api/adstudio/recommend?refresh=1');renderAdStudio();toast('Ad Studio refreshed')}
+  try{adStudioData=await window.admissionData.api('/api/adstudio/recommend'+igQ({refresh:'1'}));renderAdStudio();toast('Ad Studio refreshed')}
   catch(error){$('#adStudioStatus').textContent=error.message||'Could not refresh Ad Studio'}
   finally{button.disabled=false}
 };
 $('#btnAdStudioCompose').onclick=()=>openCopyPanel(null);
+$('#adAccountSel').onchange=e=>setIgAccount(e.target.value);
 const composeFrom=e=>{const b=e.target.closest('[data-compose]');if(b){const post=(adStudioData?.posts||[]).find(p=>p.id===b.dataset.compose);openCopyPanel(post||null)}};
 $('#adStudioTop').onclick=composeFrom;$('#adStudioList').onclick=composeFrom;
 $('#adCopiesList').onclick=e=>{const row=e.target.closest('.ac-row');if(!row)return;const i=+row.dataset.i;const body=$('#acBody'+i);const item=(adCopiesData||[])[i];if(!item)return;
@@ -1579,6 +1603,16 @@ $('#btnIgConnect').onclick=async()=>{
   try{const result=await window.admissionData.api('/api/instagram/connect');if(result.url)location.href=result.url;else throw new Error('Instagram did not return an authorization URL')}
   catch(e){$('#igError').textContent=e.message||'Could not start the Instagram connection';button.disabled=false}
 };
+async function disconnectIgAccount(id,button){
+  const name=igAccountName(id)||'this account';
+  if(!confirm(`Disconnect ${name}? Its leads stay in the app; new comments and DMs from it stop syncing.`))return;
+  button.disabled=true;$('#igError').textContent='';
+  try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:JSON.stringify({account:id})});
+    if(igAccount===id){igAccount='';try{localStorage.removeItem('igAccount')}catch{}}
+    igData=null;igMedia=null;igInsights=null;igSub=null;igBestTimeData=null;adStudioData=null;rInstagram();toast(`${name} disconnected`)}
+  catch(e){$('#igError').textContent=e.message||'Could not disconnect Instagram';button.disabled=false}
+}
+$('#igAccountSel').onchange=e=>setIgAccount(e.target.value);
 $('#btnIgDisconnect').onclick=async()=>{
   const button=$('#btnIgDisconnect');button.disabled=true;$('#igError').textContent='';
   try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igInsights=null;igSub=null;rInstagram();toast('Instagram disconnected')}
@@ -1586,7 +1620,7 @@ $('#btnIgDisconnect').onclick=async()=>{
 };
 $('#btnIgSubscribe').onclick=async()=>{
   const button=$('#btnIgSubscribe');button.disabled=true;$('#igError').textContent='';
-  try{await window.admissionData.api('/api/instagram/subscribe',{method:'POST',body:'{}'});igSub=await window.admissionData.api('/api/instagram/subscribe');renderIgBody();toast('Instagram webhooks subscribed')}
+  try{await window.admissionData.api('/api/instagram/subscribe',{method:'POST',body:JSON.stringify({account:igData?.connection?.igUserId||''})});igSub=await window.admissionData.api('/api/instagram/subscribe'+igQ());renderIgBody();toast('Instagram webhooks subscribed')}
   catch(e){$('#igError').textContent=e.message||'Could not subscribe Instagram webhooks'}finally{button.disabled=false}
 };
 $('#btnIgRefresh').onclick=async()=>{
@@ -1615,9 +1649,9 @@ $('#btnCsv').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'
   const params=new URLSearchParams(location.search);
   const ig=params.get('ig');
   if(ig){
-    if(ig==='connected')toast('Instagram connected');
+    if(ig==='connected')toast(params.get('accounts')?'Instagram connected: @'+params.get('accounts').split(',').join(', @'):'Instagram connected');
     else if(ig==='error')toast('Instagram connection failed: '+(params.get('message')||'unknown error'));
-    const clean=new URL(location.href);clean.searchParams.delete('ig');clean.searchParams.delete('message');
+    const clean=new URL(location.href);clean.searchParams.delete('ig');clean.searchParams.delete('message');clean.searchParams.delete('accounts');
     history.replaceState(null,'',clean.pathname+clean.search+(location.hash||'#meta'));
   }
 })();
@@ -1632,6 +1666,7 @@ route();
   db.collection('leads').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);$('#conn').textContent='Live';$('#conn').classList.add('live')}
     leads=s.docs.map(d=>({id:d.id,...d.data()}));render();if(cur){db.collection('leads').doc(cur).get().then(detail=>{if(detail.exists&&cur===detail.id){const i=leads.findIndex(l=>l.id===cur);if(i>=0)leads[i]={...leads[i],...detail.data()};rDrawer()}}).catch(()=>{})}},e=>{clearTimeout(timer);$('#conn').textContent='Database error: '+e.message});
   setInterval(()=>{if(!busy&&$('#drawer').hidden)render()},60000);
+  if(window.__authUser?.isAdmin)window.admissionData.api('/api/instagram/status'+igQ()).then(data=>{if(!igData){igData=data;render()}}).catch(()=>{});
   const syncInstagramInbox=()=>{window.admissionData.api('/api/instagram/sync',{method:'POST',body:'{}'}).catch(()=>{})};
   syncInstagramInbox();
   setInterval(syncInstagramInbox,3*60*1000);

@@ -1,6 +1,6 @@
 import { requireAdmin } from "../../../lib/instagram-connect.js";
 import { getInstagramMedia } from "../../../lib/instagram-media.js";
-import { json, safeMetaError } from "./_shared.js";
+import { json, requestedAccount, safeMetaError } from "./_shared.js";
 
 export async function onRequestGet({ request, env }) {
   const auth = await requireAdmin(request, env);
@@ -8,7 +8,7 @@ export async function onRequestGet({ request, env }) {
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   const force = new URL(request.url).searchParams.get("refresh") === "1";
   try {
-    const result = await getInstagramMedia(env, { force });
+    const result = await getInstagramMedia(env, { force, account: requestedAccount(request) });
     return json(200, result);
   } catch (error) { return json(502, { error: safeMetaError(error) }); }
 }

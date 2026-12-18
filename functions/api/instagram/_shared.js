@@ -53,6 +53,15 @@ export async function igList(version, path, params = {}, maxItems = 1000) {
   return all;
 }
 
+// The Instagram account a request is about: ?account=<ig user id>. Empty
+// means "the default account" (the most recently updated connection).
+export function requestedAccount(request) {
+  try {
+    const value = new URL(request.url).searchParams.get("account") || "";
+    return /^[0-9]{1,40}$/.test(value) ? value : "";
+  } catch { return ""; }
+}
+
 export const INSTAGRAM_WEBHOOK_FIELDS = "messages,comments";
 
 export async function subscribeInstagramWebhooks(env, igUserId, token) {
@@ -60,7 +69,7 @@ export async function subscribeInstagramWebhooks(env, igUserId, token) {
     { subscribed_fields: INSTAGRAM_WEBHOOK_FIELDS, access_token: token }, "POST");
   if (result?.success === false) throw new Error("Meta did not confirm the Instagram webhook subscription");
   const record = { subscribedAt: Date.now(), subscribedFields: INSTAGRAM_WEBHOOK_FIELDS.split(",") };
-  await saveSettings(env.DB, "instagram_webhook", record);
+  await saveSettings(env.DB, `instagram_webhook:${igUserId}`, record);
   return record;
 }
 

@@ -1,5 +1,5 @@
 import { clean, json, safeEqual } from "./_shared.js";
-import { getInstagramAccount, logInstagramActivity, upsertInstagramLead } from "../../../lib/instagram-connect.js";
+import { listInstagramAccounts, logInstagramActivity, upsertInstagramLead } from "../../../lib/instagram-connect.js";
 
 const encoder = new TextEncoder();
 
@@ -91,12 +91,13 @@ export async function onRequestPost({ request, env }) {
   if (!signatureValid) return json(401, { error: "Invalid Instagram webhook signature" });
   if (!body) return json(400, { error: "Invalid Instagram webhook payload" });
   if (body.object !== "instagram" || !Array.isArray(body.entry)) return json(200, { ok: true, ignored: true });
-  const account = await getInstagramAccount(env.DB);
-  if (!account?.ig_user_id) return json(200, { ok: true, ignored: true });
+  // Accept events for any connected Instagram account; ignore all others.
+  const connectedIds = new Set((await listInstagramAccounts(env.DB)).map((row) => row.ig_user_id));
+  if (!connectedIds.size) return json(200, { ok: true, ignored: true });
   try {
     for (const entry of body.entry) {
       const businessId = clean(entry.id, 160);
-      if (businessId !== account.ig_user_id) continue;
+      if (!connectedIds.has(businessId)) continue;
       for (const event of Array.isArray(entry.messaging) ? entry.messaging : []) await ingestMessage(env.DB, businessId, event);
       for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
         if (change.field === "comments") await ingestComment(env.DB, businessId, change);

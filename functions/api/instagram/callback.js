@@ -39,23 +39,28 @@ export async function onRequestGet({ request, env }) {
     const expiresAtRaw = Number(debug?.data?.expires_at || 0);
     const expiresAt = expiresAtRaw > 0 ? expiresAtRaw * 1000 : null; // 0 means the token never expires
 
+    // A single login can share several Instagram accounts; store every one.
     const accounts = await igGet(version, "me/assigned_instagram_accounts", { fields: "id,username", access_token: token });
-    const account = Array.isArray(accounts?.data) ? accounts.data[0] : null;
-    if (!account?.id) return redirect(origin, { ig: "error", message: "No Instagram account is assigned to this Business Integration." });
-    const resolvedId = clean(account.id, 160);
+    const list = (Array.isArray(accounts?.data) ? accounts.data : []).filter((item) => item?.id).slice(0, 25);
+    if (!list.length) return redirect(origin, { ig: "error", message: "No Instagram account is assigned to this Business Integration." });
 
-    await upsertInstagramAccount(env.DB, {
-      email: state.email, igUserId: resolvedId, username: clean(account.username || "", 160),
-      accountType: "", scopes, token, expiresAt, env,
-    });
-    await logInstagramActivity(env.DB, { email: state.email }, "instagram_connected", resolvedId);
-    try {
-      await subscribeInstagramWebhooks(env, resolvedId, token);
-      await logInstagramActivity(env.DB, { email: state.email }, "instagram_webhooks_subscribed", resolvedId);
-    } catch (error) {
-      await logInstagramActivity(env.DB, { email: state.email }, "instagram_webhooks_subscribe_failed", `${resolvedId}: ${safeMetaError(error)}`.slice(0, 160));
+    const names = [];
+    for (const account of list) {
+      const resolvedId = clean(account.id, 160);
+      const username = clean(account.username || "", 160);
+      await upsertInstagramAccount(env.DB, {
+        email: state.email, igUserId: resolvedId, username, accountType: "", scopes, token, expiresAt, env,
+      });
+      names.push(username || resolvedId);
+      await logInstagramActivity(env.DB, { email: state.email }, "instagram_connected", resolvedId);
+      try {
+        await subscribeInstagramWebhooks(env, resolvedId, token);
+        await logInstagramActivity(env.DB, { email: state.email }, "instagram_webhooks_subscribed", resolvedId);
+      } catch (error) {
+        await logInstagramActivity(env.DB, { email: state.email }, "instagram_webhooks_subscribe_failed", `${resolvedId}: ${safeMetaError(error)}`.slice(0, 160));
+      }
     }
-    return redirect(origin, { ig: "connected" });
+    return redirect(origin, { ig: "connected", accounts: names.join(",").slice(0, 300) });
   } catch (error) {
     return redirect(origin, { ig: "error", message: safeMetaError(error) });
   }

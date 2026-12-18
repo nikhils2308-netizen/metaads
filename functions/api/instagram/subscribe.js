@@ -1,13 +1,16 @@
 import { isSameOrigin } from "../../../lib/verify.js";
 import { getConnectedInstagram, logInstagramActivity, requireAdmin } from "../../../lib/instagram-connect.js";
-import { igRequest, json, metaVersion, safeMetaError, subscribeInstagramWebhooks } from "./_shared.js";
+import { igRequest, json, metaVersion, requestedAccount, safeMetaError, subscribeInstagramWebhooks } from "./_shared.js";
 
 export async function onRequestPost({ request, env }) {
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
-  const connected = await getConnectedInstagram(env.DB, env);
+  let body = {};
+  try { body = await request.json(); } catch { body = {}; }
+  const wanted = /^[0-9]{1,40}$/.test(String(body?.account || "")) ? String(body.account) : requestedAccount(request);
+  const connected = await getConnectedInstagram(env.DB, env, wanted || undefined);
   if (!connected) return json(409, { error: "Connect an Instagram account before subscribing webhooks" });
   if (!/^v\d+\.\d+$/.test(metaVersion(env))) return json(503, { error: "META_API_VERSION is not configured" });
   try {
@@ -24,7 +27,7 @@ export async function onRequestGet({ request, env }) {
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
-  const connected = await getConnectedInstagram(env.DB, env);
+  const connected = await getConnectedInstagram(env.DB, env, requestedAccount(request) || undefined);
   if (!connected) return json(200, { subscribed: false, fields: [] });
   if (!/^v\d+\.\d+$/.test(metaVersion(env))) return json(503, { error: "META_API_VERSION is not configured" });
   try {

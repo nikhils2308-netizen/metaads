@@ -16,13 +16,16 @@ export async function onRequestPost({ request, env }) {
   const text = clean(body?.text, 2000);
   if (!leadId || !text) return json(400, { error: "Choose a lead and enter a message" });
   try {
-    const lead = await env.DB.prepare("SELECT id, platform FROM leads WHERE id = ? LIMIT 1").bind(leadId).first();
+    const lead = await env.DB.prepare("SELECT id, platform, platform_page_id FROM leads WHERE id = ? LIMIT 1").bind(leadId).first();
     if (!lead) return json(404, { error: "Lead not found" });
     if (lead.platform !== "instagram_login") return json(400, { error: "This lead does not have a connected Instagram conversation" });
     const item = await env.DB.prepare("SELECT * FROM ig_inbox WHERE lead_id = ? ORDER BY created_at DESC LIMIT 1").bind(leadId).first();
     if (!item) return json(404, { error: "No Instagram comment or message found for this lead yet" });
-    const connected = await getConnectedInstagram(env.DB, env);
+    // Reply from the account the student wrote to, never from another one.
+    const connected = await getConnectedInstagram(env.DB, env, lead.platform_page_id || undefined);
     if (!connected) return json(503, { error: "Connect Instagram before sending replies" });
+    if (lead.platform_page_id && lead.platform_page_id !== connected.igUserId)
+      return json(403, { error: "The Instagram account for this conversation is no longer connected" });
     const version = metaVersion(env);
     if (!/^v\d+\.\d+$/.test(version)) return json(503, { error: "META_API_VERSION is not configured" });
 
