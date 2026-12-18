@@ -1134,14 +1134,14 @@ function renderMetaAssets(){
   if(!metaData)return;
   const c=metaData.connection||{connected:false},pages=metaData.assets?.pages||[],ads=metaData.assets?.adAccounts||[];
   const pageSelect=$('#metaPage'),igSelect=$('#metaInstagram'),adSelect=$('#metaAdAccount');
-  const keepPage=pageSelect.value||c.selected.pageId||'';
+  const keepPage=pageSelect.value||c.selected?.pageId||'';
   pageSelect.innerHTML='<option value="">Choose a Facebook Page</option>'+pages.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   pageSelect.value=pages.some(p=>p.id===keepPage)?keepPage:'';
   const selectedPage=pages.find(p=>p.id===pageSelect.value),instagram=selectedPage?.instagramAccounts||[];
-  const keepIg=igSelect.value||c.selected.instagramId||'';
+  const keepIg=igSelect.value||c.selected?.instagramId||'';
   igSelect.innerHTML='<option value="">Choose an Instagram account</option>'+instagram.map(a=>`<option value="${esc(a.id)}">${esc(a.name||a.username||a.id)}</option>`).join('');
   igSelect.value=instagram.some(a=>a.id===keepIg)?keepIg:'';
-  const keepAd=adSelect.value||c.selected.adAccountId||'';
+  const keepAd=adSelect.value||c.selected?.adAccountId||'';
   adSelect.innerHTML='<option value="">Choose an ad account</option>'+ads.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
   adSelect.value=ads.some(a=>a.id===keepAd)?keepAd:'';
   $('#btnMetaSave').disabled=!(pageSelect.value&&igSelect.value&&adSelect.value);
