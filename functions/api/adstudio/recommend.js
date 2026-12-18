@@ -14,7 +14,8 @@ export async function onRequestGet({ request, env }) {
     const media = await getInstagramMedia(env, { force });
     const posts = rankPosts(media.items || []);
     return json(200, {
-      connected: true, posts, fetchedAt: media.fetchedAt,
+      connected: true, posts, insightsAvailable: media.insightsAvailable,
+      insightsNote: media.insightsNote || "", fetchedAt: media.fetchedAt,
     });
   } catch (error) {
     return json(502, { error: error.message || "Could not load Instagram posts" });

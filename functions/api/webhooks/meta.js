@@ -116,7 +116,7 @@ export async function onRequestPost({ request, env }) {
   if (!["page", "instagram"].includes(body.object) || !Array.isArray(body.entry)) return json(200, { ok: true, ignored: true });
   let connection;
   try { connection = await getSelectedMeta(env.DB, env); } catch { return json(503, { error: "Meta token encryption is not configured" }); }
-  if (!connection?.pageToken) return json(503, { error: "Connect a Meta Page in Meta setup before receiving events" });
+  if (!connection?.pageToken) return json(503, { error: "Connect Meta and select a Page before receiving events" });
   try {
     const record = await getMetaConnection(env.DB);
     if (record) {

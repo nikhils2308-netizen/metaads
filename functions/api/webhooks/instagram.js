@@ -1,6 +1,5 @@
 import { clean, json, safeEqual } from "./_shared.js";
 import { getInstagramAccount, logInstagramActivity, upsertInstagramLead } from "../../../lib/instagram-connect.js";
-import { enrichInstagramLead } from "../../../lib/instagram-enquiry.js";
 
 const encoder = new TextEncoder();
 
@@ -41,7 +40,6 @@ async function ingestMessage(db, businessId, messageEvent) {
   if (!text) return;
   const { leadId } = await upsertInstagramLead(db, businessId, userId, { source: "Instagram", createdAt: timestamp });
   await insertInboundMessage(db, leadId, `instagram_login:${message.mid}`, text, timestamp);
-  await enrichInstagramLead(db, leadId, { id: message.mid, kind: "dm", text, createdAt: timestamp });
 }
 
 function deliveredFields(body) {
@@ -62,9 +60,8 @@ async function ingestComment(db, businessId, change) {
   const text = clean(value.text, 10000);
   if (!commentId || !fromId || !text) return;
   const timestamp = Date.now();
-  const { leadId } = await upsertInstagramLead(db, businessId, fromId, { source: "Instagram", createdAt: timestamp });
+  const { leadId } = await upsertInstagramLead(db, businessId, fromId, { source: "Instagram comment", createdAt: timestamp });
   await insertInboundMessage(db, leadId, `instagram_login:comment:${commentId}`, text, timestamp);
-  await enrichInstagramLead(db, leadId, { id: commentId, kind: "comment", text, createdAt: timestamp });
 }
 
 export async function onRequestGet({ request, env }) {

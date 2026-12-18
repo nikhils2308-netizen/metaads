@@ -6,6 +6,7 @@ export function configError(env) {
   const missing = [];
   if (!env.META_SYSTEM_TOKEN) missing.push("META_SYSTEM_TOKEN");
   if (!env.META_APP_SECRET) missing.push("META_APP_SECRET");
+  if (!env.META_VERIFY_TOKEN) missing.push("META_VERIFY_TOKEN");
   if (!/^[0-9a-f]{64}$/i.test(String(env.TOKEN_ENC_KEY || "").trim())) missing.push("TOKEN_ENC_KEY (64 hexadecimal characters)");
   if (!/^v\d+\.\d+$/.test(String(env.META_API_VERSION || "").trim())) missing.push("META_API_VERSION (set a currently supported Graph API version)");
   return missing;

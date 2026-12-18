@@ -36,7 +36,6 @@ export async function onRequestGet({ request, env }) {
           SELECT first_reply_sec, ROW_NUMBER() OVER (ORDER BY first_reply_sec) AS row_number,
             COUNT(*) OVER () AS row_count
           FROM leads INDEXED BY leads_created_id WHERE created_at >= ? AND first_reply_sec IS NOT NULL
-            AND platform IN ('messenger','instagram','instagram_login')
         ) WHERE row_number IN ((row_count + 1) / 2, (row_count + 2) / 2)`).bind(since).first(),
     ]);
     return json(200, { days, summary, sources: sources.results || [], waiting: waiting?.count || 0, medianReplySec: median?.median ?? null });

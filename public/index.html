@@ -49,13 +49,15 @@ nav.tabs .n[hidden]{display:none}
   <div class="brand"><span class="mark"></span><span id="instName">AI Admission Recovery</span></div>
   <nav class="tabs" id="tabs">
     <a href="#inbox" data-v="inbox">Leads<span class="n" id="nHot" hidden></span></a>
+    <a href="#chat" data-v="chat">AI chat</a>
     <a href="#followups" data-v="followups">Follow-ups<span class="n" id="nFu" hidden></span></a>
     <a href="#pipeline" data-v="pipeline">Pipeline</a>
     <a href="#reports" data-v="reports">Reports</a>
     <a href="#analytics" data-v="analytics">Analytics</a>
+    <a href="#ads" data-v="ads">Ads</a>
     <a href="#adstudio" data-v="adstudio">Ad Studio</a>
     <a href="#setup" data-v="setup">Setup</a>
-    <a href="#meta" data-v="meta" id="navMeta" hidden>Instagram</a>
+    <a href="#meta" data-v="meta" id="navMeta" hidden>Connect Meta</a>
   </nav>
   <div class="status" id="conn">Connecting</div>
 </div></header>
@@ -161,21 +163,72 @@ label>input,label>select,label>textarea{margin-top:6px;color:var(--ink);font-wei
   <div class="tool">
     <div class="search"><input id="q" placeholder="Search name, phone or course" aria-label="Search leads"></div>
     <button id="btnAdd" class="pri">Add lead</button>
-    <button id="btnImport">Import Meta leads</button>
+    <button id="btnImport">Import</button>
   </div>
   <div class="chips" id="filters"></div>
   <div class="card list" id="leadList"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
   <div class="acts" style="justify-content:center;margin-top:16px"><button id="btnMore" hidden>Load older leads</button></div>
+  <p class="small" id="sampleNote" hidden style="text-align:center;margin-top:18px">Some leads are sample data so you can try the app. Remove them in Setup.</p>
 </section>
 
 <style>
+.chatgrid{display:grid;grid-template-columns:400px minmax(0,1fr);gap:40px;align-items:center}
+@media(max-width:880px){.chatgrid{grid-template-columns:1fr;gap:24px}}
+.phone{justify-self:center;width:min(400px,100%);height:min(760px,80vh);border-radius:54px;padding:12px;background:light-dark(#1d1d1f,#2c2c2e);box-shadow:0 0 0 2px light-dark(#c7c7cc,#3a3a3c),var(--shh);position:relative}
+.screen{height:100%;border-radius:43px;overflow:hidden;display:flex;flex-direction:column;background:var(--card)}
+.island{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:110px;height:30px;border-radius:20px;background:#000;z-index:2}
+.phead{padding:58px 18px 12px;text-align:center;background:var(--glass);backdrop-filter:blur(20px);border-bottom:1px solid light-dark(rgba(0,0,0,.08),rgba(255,255,255,.1))}
+.phead .av{width:44px;height:44px;margin:0 auto 6px;border-radius:50%;background:linear-gradient(160deg,#8e8e93,#636366);color:#fff;display:grid;place-items:center;font-weight:600}
+.phead b{display:block;font-size:13px;font-weight:600}
+.phead .small{font-size:11px}
+.msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px;scroll-behavior:smooth}
+.msg{max-width:78%;padding:8px 13px;border-radius:19px;white-space:pre-wrap;font-size:15px;line-height:1.35;letter-spacing:-.01em}
+.msg.in{align-self:flex-start;background:light-dark(#e9e9eb,#262628);border-bottom-left-radius:6px}
+.msg.out{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:6px}
+.msg small{display:block;font-size:10px;opacity:.6;margin-top:3px}
+.msg.new{animation:pop .35s var(--ease) both}
+.typing{display:flex;gap:4px;padding:12px 14px}.typing span{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.5;animation:bl 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.sug{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 2px;scrollbar-width:none}
+.sug button{flex:none;min-height:32px;padding:5px 12px;font-size:12px;border-radius:980px;background:none;border:1px solid var(--line);color:var(--blue)}
+.compose{display:flex;gap:8px;padding:8px 12px 22px}
+.compose input{flex:1;border-radius:980px;min-height:40px;padding:8px 16px;font-size:15px}
+.compose button{width:40px;min-height:40px;padding:0;border-radius:50%;font-size:0;position:relative}
+.compose button::after{content:'';position:absolute;left:50%;top:50%;width:10px;height:10px;border-left:2.5px solid #fff;border-top:2.5px solid #fff;transform:translate(-50%,-30%) rotate(45deg)}
 .cap{padding:28px}
 .cap h3{font-size:24px;margin-bottom:6px}
-.big{font-size:clamp(44px,5vw,64px);font-weight:700;line-height:1;letter-spacing:-.045em}
 dl.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0;margin:18px 0 0;font-size:15px}
 dl.kv dt,dl.kv dd{padding:10px 0;border-top:1px solid light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08))}
 dl.kv dt{color:var(--mute);padding-right:18px}dl.kv dd{margin:0;font-weight:600;text-align:right}
+.big{font-size:clamp(44px,5vw,64px);font-weight:700;line-height:1;letter-spacing:-.045em}
+.chatside .eyebrow,.chatside h2{text-align:left}
+.chatside h2{font-size:clamp(30px,4vw,44px);margin-bottom:10px}
+.ctl{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:18px 0}
 </style>
+<section class="view" id="v-chat" hidden>
+  <div class="hero">
+    <div class="eyebrow b">AI enquiry assistant</div>
+    <h1>Answers in seconds.<br>In their language.</h1>
+    <p>English, Tamil or Tanglish. It qualifies the student, offers counselling and never promises results.</p>
+  </div>
+  <div class="chatgrid">
+    <div class="phone"><div class="island"></div><div class="screen">
+      <div class="phead"><div class="av" aria-hidden="true">S</div><b id="chHead">Student enquiry</b><span class="small" id="chMode">AI replies on</span></div>
+      <div class="msgs" id="msgs"></div>
+      <div class="sug" id="chSug" aria-label="Try a student message"></div>
+      <form class="compose" id="chForm"><input id="chIn" placeholder="Message as the student" autocomplete="off" aria-label="Message"><button class="pri" aria-label="Send">Send</button></form>
+    </div></div>
+    <div class="chatside">
+      <div class="card cap">
+        <h3>What the assistant captured</h3>
+        <div id="capBox" class="muted">Tap a suggestion or type as a student. Each detail the student shares appears here and the lead is saved automatically.</div>
+      </div>
+      <div class="ctl"><label style="width:180px">Channel<select id="chSrc"><option>WhatsApp</option><option>Website chat</option><option>Instagram</option></select></label><button id="btnNewChat">New enquiry</button></div>
+      <p class="small">Test replies and record enquiries here. Messages to your real WhatsApp Business number arrive once the WhatsApp Cloud API is connected (next phase).</p>
+    </div>
+  </div>
+</section>
 
 <style>
 #fuList{overflow:hidden}
@@ -274,19 +327,33 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="hero">
     <div class="eyebrow b">Meta performance</div>
     <h1>Analytics.</h1>
-    <p>For each period, see posts published and their latest collected likes and comments. Daily chart values show accumulated likes when each snapshot was collected.</p>
-    <div class="acts"><label style="width:180px;text-align:left">Period<select id="analyticsDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select></label><button class="pri" id="btnAnalyticsRefresh">Refresh</button><span class="small" id="analyticsUpdated"></span></div>
+    <p>Read-only views and engagement for the connected Instagram account and Facebook Page.</p>
+    <div class="acts"><label style="width:180px;text-align:left">Period<select id="analyticsDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label><button class="pri" id="btnAnalyticsRefresh">Refresh</button><span class="small" id="analyticsUpdated"></span></div>
   </div>
   <div id="analyticsStatus" class="small" role="status"></div>
   <div id="analyticsKpis" class="tiles"></div>
-  <div class="card sect"><h3>Engagement recorded per snapshot day</h3><p class="small">The chart sums the latest likes and comments collected per post on each date. Counts are cumulative, not new engagement gained that day.</p><svg id="analyticsChart" viewBox="0 0 800 220" role="img" aria-label="Engagement recorded in each daily snapshot" style="width:100%;height:auto;min-height:150px"></svg></div>
-  <div class="card sect"><h3>Posts published in this period</h3><p id="analyticsCoverage" class="small" role="status"></p><div class="scroll posts-scroll"><table id="analyticsPosts"></table></div></div>
+  <div class="card sect"><h3>Views over time</h3><svg id="analyticsChart" viewBox="0 0 800 220" role="img" aria-label="Meta views over time" style="width:100%;height:auto;min-height:150px"></svg></div>
+  <div class="card sect"><h3>Recent posts</h3><div class="scroll posts-scroll"><table id="analyticsPosts"></table></div></div>
   <div class="card sect" id="igAnalyticsCard" hidden>
     <div class="acts" style="align-items:center"><h3 style="margin-right:auto">Instagram</h3><button id="btnIgRefresh">Refresh</button></div>
     <p class="small" id="igAnalyticsStatus" role="status"></p>
+    <p class="small" id="igInsightsNote" role="status" hidden></p>
+    <div id="igKpis" class="tiles" style="margin-top:14px"></div>
     <div id="igGrid" class="ig-grid" style="margin-top:16px"></div>
+    <div id="igBestTime" style="margin-top:20px"></div>
   </div>
 </section>
+<section class="view" id="v-ads" hidden>
+  <div class="hero">
+    <div class="eyebrow b">Read-only advertising insights</div><h1>Ads.</h1>
+    <p>Performance and CRM outcomes. Create and manage campaigns in Meta Ads Manager.</p>
+    <div class="acts"><label style="width:180px;text-align:left">Period<select id="adsDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><label style="width:180px;text-align:left">Level<select id="adsLevel"><option value="ad">Ads</option><option value="adset">Ad sets</option><option value="campaign">Campaigns</option></select></label><button class="pri" id="btnAdsRefresh">Refresh</button><span class="small" id="adsUpdated"></span></div>
+  </div>
+  <div id="adsStatus" class="small" role="status">Waiting for Meta Ads Insights snapshots.</div>
+  <div id="adsKpis" class="tiles"></div>
+  <div class="card sect"><h3>Ads Insights</h3><div class="scroll"><table id="adsTable"></table></div></div>
+</section>
+
 <style>
 .ring{position:relative;width:88px;height:88px;border-radius:50%;flex:none;background:conic-gradient(var(--blue) calc(var(--sc,0)*3.6deg),var(--soft) 0)}
 .ring::before{content:'';position:absolute;inset:9px;border-radius:50%;background:var(--card)}
@@ -318,30 +385,10 @@ td.r,th.r{text-align:right;white-space:nowrap}
 <section class="view" id="v-adstudio" hidden>
   <div class="hero">
     <div class="eyebrow b">Boost advisor</div><h1>Ad Studio.</h1>
-    <p>Compare available post likes and comments, plan a Meta campaign brief, and write institute-specific ad copy in English, Tamil or Tanglish.</p>
+    <p>See which Instagram posts are worth boosting, and write on-brand ad copy in English, Tamil or Tanglish.</p>
     <div class="acts"><button class="pri" id="btnAdStudioRefresh">Refresh</button><button id="btnAdStudioCompose">Write ad copy</button><span class="small" id="adStudioUpdated"></span></div>
   </div>
   <div id="adStudioStatus" class="small" role="status"></div>
-  <div class="card sect" id="boostPlanner" style="margin-bottom:18px">
-    <h3>Boost planner</h3>
-    <p class="muted">Build a practical campaign brief for Ads Manager. Budget totals are arithmetic only; Meta estimates reach and results after you set up the campaign.</p>
-    <div class="form">
-      <label>Instagram post<select id="planPost"><option value="">Choose a post</option></select></label>
-      <label>Goal<select id="planGoal"><option value="engagement">Engagement</option><option value="messages">Messages</option><option value="website">Website visits</option></select></label>
-      <label>Audience area<input id="planArea" value="Chennai" maxlength="100" placeholder="City, district or service area"></label>
-      <label>Age range<select id="planAge"><option value="18-24">18–24</option><option value="18-30" selected>18–30</option><option value="18-35">18–35</option></select></label>
-      <label>Daily budget (₹)<input id="planDaily" type="number" min="100" max="100000" step="50" value="300"></label>
-      <label>Duration (days)<input id="planDays" type="number" min="1" max="30" step="1" value="7"></label>
-    </div>
-    <div class="acts" style="margin-top:16px"><button class="pri" id="btnPlanBuild">Build campaign brief</button><button id="btnPlanCopy" hidden>Copy brief</button><span id="planTotal" class="small" aria-live="polite"></span></div>
-    <div id="planOutput" class="small" style="margin-top:12px" aria-live="polite"></div>
-  </div>
-  <div class="card sect" id="igContentCalendar" style="margin-bottom:18px">
-    <div class="acts" style="align-items:center"><h3 style="margin-right:auto">Admissions content calendar</h3><label style="width:150px;text-align:left">Language<select id="calendarLanguage"><option value="en">English</option><option value="ta">Tamil</option><option value="tg">Tanglish</option></select></label></div>
-    <p class="muted">A 30-day plan built from your institute profile. It uses real course details where available and marks anything that needs your review.</p>
-    <div class="acts"><button class="pri" id="btnCalendarBuild">Build 30-day plan</button><button id="btnCalendarCopy" disabled>Copy captions</button><span class="small" id="calendarStatus" role="status"></span></div>
-    <div id="calendarList" style="display:grid;gap:10px;margin-top:16px"></div>
-  </div>
   <div id="adStudioEmpty"></div>
   <div id="adStudioTop"></div>
   <div class="card adlist" id="adStudioList"></div>
@@ -386,22 +433,16 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <textarea id="pFaq" rows="6" style="margin-top:14px" placeholder="Hostel, scholarship test, instalments, timings, study material, faculty…"></textarea>
     <p class="small">Don't add rank promises or results you can't prove. The assistant never promises outcomes.</p>
   </div>
-  <div class="card sect"><h3>Data</h3><div class="acts" style="margin-top:14px"><button id="btnCsv">Copy all leads as CSV</button><span class="small" id="dataMsg"></span></div></div>
+  <div class="card sect"><h3>Data</h3><div class="acts" style="margin-top:14px"><button id="btnClearSample">Remove sample leads</button><button id="btnCsv">Copy all leads as CSV</button><span class="small" id="dataMsg"></span></div></div>
   <div class="savebar"><button class="pri" id="btnSaveProf">Save setup</button></div>
 </section>
 <section class="view" id="v-meta" hidden>
   <div class="hero">
-    <div class="eyebrow b">Workspace administration</div>
-    <h1>Meta Ads workspace.</h1>
-    <p>Manage approved staff access and connect the company Page, ad account, and Instagram account.</p>
+    <div class="eyebrow b">Business connections</div>
+    <h1>Connect Meta.</h1>
+    <p>Connect this company’s Meta assets using its System User token.</p>
   </div>
-  <div class="card sect" id="staffAccessCard">
-    <h3>Google account access</h3>
-    <p class="muted">Only approved staff can sign in. Configure staff and administrator email lists in Cloudflare.</p>
-    <p class="small">Staff allowlist: <code>ALLOWED_EMAILS</code> · Administrators: <code>ADMIN_EMAILS</code></p>
-    <div class="small" id="staffAccessStatus" aria-live="polite"></div>
-  </div>
-  <div class="card sect" id="metaConnectionCard" hidden>
+  <div class="card sect">
     <h3>Meta account</h3>
     <p class="muted" id="metaStatus">Checking connection…</p>
     <div id="metaHealth" class="small" aria-live="polite"></div>
@@ -411,12 +452,12 @@ td.r,th.r{text-align:right;white-space:nowrap}
       <button class="pri" id="btnMetaConnect">Refresh Meta assets</button>
       <button id="btnMetaSubscribe" disabled>Subscribe webhooks</button>
       <button id="btnMetaLogin" hidden>Connect with Facebook Login</button>
-      <span class="small">The System User token stays in Cloudflare. Campaigns remain managed in Meta Ads Manager.</span>
+      <span class="small">The System User token stays in the Cloudflare server environment.</span>
     </div>
   </div>
-  <div class="card sect" id="metaAssetsPanel" hidden>
+  <div class="card sect" id="metaAssets" hidden>
     <h3>Company assets</h3>
-    <p class="muted">Select the company Page, Instagram account, and ad account used for lead capture and reporting.</p>
+    <p class="muted">Select the assets this admissions team should use.</p>
     <div class="form" style="margin-top:16px">
       <label>Facebook Page<select id="metaPage"></select></label>
       <label>Instagram account<select id="metaInstagram"></select></label>
@@ -425,7 +466,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <div class="savebar"><button class="pri" id="btnMetaSave">Save selection</button></div>
   </div>
   <div class="card sect" id="metaActivityCard" hidden><h3>Recent admin activity</h3><div id="metaActivity" class="small">Loading activity…</div></div>
-  <div class="card sect" id="instagramSetupCard">
+  <div class="card sect">
     <h3>Instagram</h3>
     <p class="muted" id="igStatus">Checking connection…</p>
     <p class="small" id="igError" role="status"></p>
@@ -436,7 +477,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
       <button id="btnIgDisconnect" hidden>Disconnect</button>
       <button id="btnIgSubscribe" hidden>Subscribe webhooks</button>
       <button id="btnIgSync" hidden>Sync now</button>
-      <span class="small">Connect the company’s Instagram professional account through Meta. No Facebook Page is required. Tokens are encrypted before storage; comments and DMs sync automatically.</span>
+      <span class="small">No Facebook Page is required; tokens stay encrypted in D1. Post and account insights are on the Analytics tab. Comments and DMs sync automatically every few minutes.</span>
     </div>
   </div>
 </section>
@@ -512,10 +553,8 @@ td.r,th.r{text-align:right;white-space:nowrap}
       <div class="note">Google lets you choose an account, or use another account.</div>
     </div>
     <div class="err" id="gErr" hidden></div>
-    <button id="gRetry" class="linkb" hidden>Retry Google sign-in</button>
   </div>
 </div>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 /* Google Identity Services login and D1-backed session cookie. */
 (()=>{
@@ -523,7 +562,6 @@ td.r,th.r{text-align:right;white-space:nowrap}
  let clientId='',loginBusy=false,resolveAuth;
  window.__authReady=new Promise(resolve=>{resolveAuth=resolve});
  const showError=text=>{$('gErr').textContent=text||'';$('gErr').hidden=!text};
- const showRetry=visible=>{$('gRetry').hidden=!visible};
  const showGate=()=>{
    $('authGate').hidden=false;$('step1').hidden=false;$('gBtn').innerHTML='';
    if(clientId&&window.google?.accounts?.id){
@@ -533,14 +571,10 @@ td.r,th.r{text-align:right;white-space:nowrap}
  };
  const loadGis=()=>new Promise((ok,no)=>{
    if(window.google?.accounts?.id)return ok();
-   const script=document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-   if(!script)return no(new Error('Google sign-in script is missing'));
-   let done=false;
-   const finish=(error)=>{if(done)return;done=true;clearInterval(timer);clearTimeout(timeout);script.removeEventListener('load',check);script.removeEventListener('error',fail);error?no(error):ok()};
-   const check=()=>{if(window.google?.accounts?.id)finish()};
-   const fail=()=>finish(new Error('Google sign-in script was blocked or could not be reached'));
-   const timer=setInterval(check,100),timeout=setTimeout(()=>finish(new Error('Google sign-in script timed out')),15000);
-   script.addEventListener('load',check);script.addEventListener('error',fail);check();
+   const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;
+   script.onload=()=>window.google?.accounts?.id?ok():no(new Error('Google sign-in did not initialize'));
+   script.onerror=()=>no(new Error('Could not load Google sign-in'));
+   document.head.append(script);setTimeout(()=>no(new Error('Google sign-in timed out')),9000);
  });
  async function enter(user,isAdmin=false){
    window.__authUser={...user,isAdmin:!!isAdmin};$('navMeta').hidden=!isAdmin;$('authGate').hidden=true;$('conn').textContent='Live';$('conn').classList.add('live');
@@ -572,27 +606,19 @@ td.r,th.r{text-align:right;white-space:nowrap}
  }
  async function start(){
    $('authGate').hidden=false;
-   showRetry(false);showError('');
-   let stage='loading sign-in settings';
    try{
      const configResponse=await fetch('/api/config',{cache:'no-store'});
-     if(!configResponse.ok)throw new Error('Could not load sign-in settings (HTTP '+configResponse.status+').');
      const config=configResponse.ok?await configResponse.json():{};
      clientId=config.googleClientId||'';
      if(!clientId){showGate();showError('Google sign-in is not configured. Set GOOGLE_CLIENT_ID in the Cloudflare environment.');return}
-     stage='loading Google sign-in';
      await loadGis();
      google.accounts.id.initialize({client_id:clientId,callback:onCredential,auto_select:false,cancel_on_tap_outside:true,itp_support:true,use_fedcm_for_prompt:true,use_fedcm_for_button:true});
+     const sessionResponse=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
+     if(sessionResponse.ok){const data=await sessionResponse.json();await enter(data.user,data.isAdmin);return}
      showGate();
-     stage='checking your saved sign-in';
-     try{
-       const sessionResponse=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
-       if(sessionResponse.ok){const data=await sessionResponse.json();await enter(data.user,data.isAdmin);return}
-       if(sessionResponse.status!==401){const data=await sessionResponse.json().catch(()=>({}));showError(data.error||'Google sign-in is ready, but the saved session could not be checked.')}
-     }catch(error){showError('Google sign-in is ready, but the saved session could not be checked. You can still sign in below.')}
-   }catch(error){showGate();const detail=error?.message||String(error);showError('Could not finish '+stage+'. '+detail+' Retry Google sign-in.');showRetry(true)}
+     if(sessionResponse.status!==401){const data=await sessionResponse.json().catch(()=>({}));showError(data.error||'Could not check your sign-in.')}
+   }catch(error){showGate();showError('Google sign-in could not load. Check your connection and refresh.')}
  }
- $('gRetry').onclick=()=>{showRetry(false);showError('Retrying Google sign-in…');const old=document.querySelector('script[src="https://accounts.google.com/gsi/client"]');if(old){const script=document.createElement('script');script.src=old.src;script.async=true;script.defer=true;old.replaceWith(script)}start()};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
@@ -677,15 +703,15 @@ td.r,th.r{text-align:right;white-space:nowrap}
      }
    })
  };
- async function loadAI(){
+ async function loadSample(){
    try{const response=await api('/api/chat');if(!response.ready)return null}catch{return null}
    const ask=async(prompt,json)=>{const response=await api('/api/chat',{method:'POST',body:JSON.stringify({prompt:String(prompt).slice(0,24000),json})});return response.text||''};
-   const ai=async(input)=>({text:await ask(typeof input==='string'?input:input.map(message=>message.content).join('\n\n'),false),truncated:false});
-   ai.json=async input=>{try{const text=await ask(input,true);const match=text.match(/\{[\s\S]*\}/);return match?JSON.parse(match[0]):null}catch{return null}};
-   return ai;
+   const sample=async(input)=>({text:await ask(typeof input==='string'?input:input.map(message=>message.content).join('\n\n'),false),truncated:false});
+   sample.json=async input=>{try{const text=await ask(input,true);const match=text.match(/\{[\s\S]*\}/);return match?JSON.parse(match[0]):null}catch{return null}};
+   return sample;
  }
  function searchLeads(value){searchTerm=String(value||'').trim();clearTimeout(searchTimer);searchTimer=setTimeout(()=>{allLeads=[];nextCursor=null;hasMore=false;notifyLeads();refreshLeads()},250)}
- window.admissionData={api,db,loadAI,loadMoreLeads,fetchAllLeads,getStats,searchLeads,get hasMoreLeads(){return hasMore}};
+ window.admissionData={api,db,loadSample,loadMoreLeads,fetchAllLeads,getStats,searchLeads,get hasMoreLeads(){return hasMore}};
 })();
 </script>
 <script>
@@ -694,16 +720,16 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STAGES=[['new','New enquiry'],['qualified','Qualified'],['booked','Counselling booked'],['counselled','Counselled'],['admitted','Admitted'],['paid','Fee paid'],['lost','Lost']];
 const SL=Object.fromEntries(STAGES);
-const ENABLE_WHATSAPP_CHANNEL=false;
-const SOURCES=['Meta ad form','Instagram','Messenger','Website',...(ENABLE_WHATSAPP_CHANNEL?['WhatsApp']:[]),'Walk-in','Phone call','Referral','School seminar'];
+const SOURCES=['WhatsApp','Website chat','Instagram','Meta ad form','Google ad','Walk-in','Phone call','Referral','School seminar'];
 const HR=36e5, now=()=>Date.now();
-let db=null, ai=null, leads=[], profile=null, view='inbox', filter='all', cur=null;
+let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false,metaActivityLoaded=false;
-let igData=null,igLoading=false,igMedia=null,igSub=null,igSubLoading=false;
-let igSyncData=null,igSyncLoading=false;
+let igData=null,igLoading=false,igMedia=null,igInsights=null,igSub=null,igSubLoading=false;
+let igSyncData=null,igSyncLoading=false,igBestTimeData=null,igBestTimeLoading=false;
 let igInboxItems=null,igInboxLoadingFor=null;
-let analyticsData=null,analyticsLoading=false,analyticsSort={key:'likes',direction:-1};
-let adStudioData=null,adStudioLoading=false,adCopiesData=null,adCopiesLoading=false,copyResult=null,copyBusy=false,igCalendar=null,calendarLoading=false;
+let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
+let adsData=null,adsLoading=false;
+let adStudioData=null,adStudioLoading=false,adCopiesData=null,adCopiesLoading=false,copyResult=null,copyBusy=false;
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
 window.addEventListener('admission-data-changed',()=>{reportData=null;reportLoading=false;reportGeneration++;if(view==='reports')rReports()});
 
@@ -788,12 +814,12 @@ function animate(el){if(calm||!el)return;el.classList.remove('anim');void el.off
 function countUp(root){if(calm)return;root.querySelectorAll('[data-count]').forEach(el=>{const end=+el.dataset.count,fmt=el.dataset.fmt||'',t0=performance.now(),d=700;
   const step=t=>{const k=Math.min(1,(t-t0)/d),v=end*(1-Math.pow(1-k,3));el.textContent=fmt==='inr'?inr(v):fmt==='pct'?Math.round(v)+'%':Math.round(v);if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
 let pendingAnim=true;
-function show(v){view=v;pendingAnim=true;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));render()}
+function show(v){if(v==='meta'&&window.__authUser&&!window.__authUser.isAdmin)v='inbox';view=v;pendingAnim=true;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));render()}
 function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},adstudio:rAdStudio,setup:()=>{},meta:()=>{rMeta();rInstagram()}})[view]();
+  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},ads:rAds,adstudio:rAdStudio,setup:()=>{},chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -818,13 +844,14 @@ function rInbox(){
   const open=leads.filter(l=>l.stage!=='lost'&&l.stage!=='paid').length;
   const wn=leads.filter(waiting).length;
   $('#inboxTitle').innerHTML=leads.length?`${open} open ${open===1?'enquiry':'enquiries'}.<br><span class="grad">${wn?wn+' waiting for a reply.':'Nobody waiting.'}</span>`:'Your admissions desk.';
+  $('#sampleNote').hidden=true;
   $('#leadList').innerHTML=L.length?L.map(l=>{const s=score(l),t=temp(s);return`<div class="row" data-id="${esc(l.id)}" tabindex="0">
     <span class="dot ${t}" title="${t}"></span>
-    <div><div class="nm">${esc(l.name||'Unnamed enquiry')}${['instagram','instagram_login'].includes(l.platform)?' <span class="pill ig">Instagram</span>':''}</div><div class="sub">${esc([igKindLabel(l),l.course||l.exam,l.classStage,l.city].filter(Boolean).join(' · ')||'Course not captured yet')}</div></div>
+    <div><div class="nm">${esc(l.name||'Unnamed enquiry')}${['instagram','instagram_login'].includes(l.platform)?' <span class="pill ig">Instagram</span>':''}${l.sample?' <span class="small">· sample</span>':''}</div><div class="sub">${esc([igKindLabel(l),l.course||l.exam,l.classStage,l.city].filter(Boolean).join(' · ')||'Course not captured yet')}</div></div>
     <div class="c3"><span class="pill">${esc(SL[l.stage]||l.stage)}</span>${waiting(l)?' <span class="pill warn">Reply due</span>':''}</div>
     <div class="c4 sub">${esc(l.source||'')} · ${ago(l.lastIn||l.createdAt)}</div>
     <div class="c5"><div class="bar"><i class="${t}" style="width:${s}%"></i></div><span class="small">Score ${s}</span></div>
-    <div class="qa">${l.phone?`<a href="${esc(waLink(l.phone,''))}" target="_blank" rel="noopener" title="WhatsApp ${esc(l.phone)}">WhatsApp</a>`:'<span class="small">No phone</span>'}${nextStage(l.stage)&&l.stage!=='lost'?`<button data-next="${esc(l.id)}" title="Move to ${SL[nextStage(l.stage)]}">${SHORT[nextStage(l.stage)]} ›</button>`:''}</div></div>`}).join(''):`<div class="empty">${leads.length?'No leads match this filter.':'No Meta leads yet. Connect Meta lead forms or Instagram, add a lead, or import Meta leads.'}</div>`;
+    <div class="qa">${l.phone?`<a href="${esc(waLink(l.phone,''))}" target="_blank" rel="noopener" title="WhatsApp ${esc(l.phone)}">WhatsApp</a>`:'<span class="small">No phone</span>'}${nextStage(l.stage)&&l.stage!=='lost'?`<button data-next="${esc(l.id)}" title="Move to ${SL[nextStage(l.stage)]}">${SHORT[nextStage(l.stage)]} ›</button>`:''}</div></div>`}).join(''):`<div class="empty">${leads.length?'No leads match this filter.':'No enquiries yet. Try the AI enquiry chat, add a lead, or import from your ad form.'}</div>`;
   $('#btnMore').hidden=!window.admissionData?.hasMoreLeads;
 }
 function rFu(){
@@ -832,14 +859,14 @@ function rFu(){
   $('#fuList').innerHTML=F.length?F.map((f,i)=>`<div class="fu" data-i="${i}">
     <div class="top2"><span class="dot ${temp(score(f.l))}"></span><b>${esc(f.l.name||'Unnamed')}</b><span class="pill">${RULE_LABEL[f.k]}</span><span class="small">${esc(f.l.course||f.l.exam||'')} · last contact ${ago(Math.max(f.l.lastIn||0,f.l.lastOut||0,f.l.createdAt||0))}</span></div>
     <textarea aria-label="Message">${esc(fill(f.k,f.l))}</textarea>
-    <div class="acts"><a class="btn fuSend" href="#" target="_blank" rel="noopener">Approve and open WhatsApp</a>${ai?'<button class="fuAi">Rewrite with AI</button>':''}<button class="fuSkip ghost">Skip for 2 days</button><button class="fuOpen ghost">Open lead</button></div></div>`).join(''):'<div class="empty">All caught up. New follow-ups appear when a lead goes quiet, a counselling session is near, or a fee balance is pending.</div>';
+    <div class="acts"><a class="btn fuSend" href="#" target="_blank" rel="noopener">Approve and open WhatsApp</a>${sample?'<button class="fuAi">Rewrite with AI</button>':''}<button class="fuSkip ghost">Skip for 2 days</button><button class="fuOpen ghost">Open lead</button></div></div>`).join(''):'<div class="empty">All caught up. New follow-ups appear when a lead goes quiet, a counselling session is near, or a fee balance is pending.</div>';
   $$('#fuList .fu').forEach(el=>{const f=F[+el.dataset.i];const a=el.querySelector('.fuSend');const ta=el.querySelector('textarea');
     const upd=()=>a.href=waLink(f.l.phone,ta.value);upd();ta.oninput=upd;
     a.onclick=()=>{logFu(f,'sent',ta.value)};
     el.querySelector('.fuSkip').onclick=()=>logFu(f,'skipped');
     el.querySelector('.fuOpen').onclick=()=>openLead(f.l.id);
     const ai=el.querySelector('.fuAi');if(ai)ai.onclick=async()=>{ai.disabled=true;ai.textContent='Rewriting…';
-      try{const r=await ai(`Rewrite this WhatsApp follow-up from a coaching institute admissions team so it sounds warm and personal, under 55 words, same language and script as the original (English, Tamil script, or Tanglish = Tamil in Roman letters). No false urgency, no rank or result promises. Return only the message.\n\nLead context: ${JSON.stringify({name:f.l.name,course:f.l.course||f.l.exam,stage:SL[f.l.stage],notes:f.l.notes}).slice(0,800)}\n\nOriginal:\n${ta.value}`,{modelTier:'quick',cache:false});ta.value=r.text.trim();upd()}catch(e){toast('AI unavailable right now')}ai.disabled=false;ai.textContent='Rewrite with AI'}});
+      try{const r=await sample(`Rewrite this WhatsApp follow-up from a coaching institute admissions team so it sounds warm and personal, under 55 words, same language and script as the original (English, Tamil script, or Tanglish = Tamil in Roman letters). No false urgency, no rank or result promises. Return only the message.\n\nLead context: ${JSON.stringify({name:f.l.name,course:f.l.course||f.l.exam,stage:SL[f.l.stage],notes:f.l.notes}).slice(0,800)}\n\nOriginal:\n${ta.value}`,{modelTier:'quick',cache:false});ta.value=r.text.trim();upd()}catch(e){toast('AI unavailable right now')}ai.disabled=false;ai.textContent='Rewrite with AI'}});
 }
 async function logFu(f,status,text){
   const l=f.l;const log=(l.fuLog||[]).filter(x=>x.key!==f.key).concat({key:f.key,status,at:now()});
@@ -862,7 +889,7 @@ function rReports(){
   const reached=s=>+summary['reached_'+s]||0;
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   $('#repTitle').innerHTML=n?`${ad} admissions.<br><span class="grad">From ${n} enquiries.</span>`:'Reports';
-  $('#kpis').innerHTML=[[n,'Enquiries',`${+reportData.waiting||0} waiting for a reply now`,n],[pct(bk,n),'Booked counselling',`${bk} students`,n?Math.round(bk/n*100):null,'pct'],[ad,'Admissions',`${pct(ad,bk)} of counselled bookings`,ad],[inr(fee),'Fees collected',`${inr(pend)} still pending`,fee,'inr'],[med==null?'—':med<60?med+' s':Math.round(med/60)+' min','Meta chat reply time','Median time to first reply on Meta conversations']]
+  $('#kpis').innerHTML=[[n,'Enquiries',`${+reportData.waiting||0} waiting for a reply now`,n],[pct(bk,n),'Booked counselling',`${bk} students`,n?Math.round(bk/n*100):null,'pct'],[ad,'Admissions',`${pct(ad,bk)} of counselled bookings`,ad],[inr(fee),'Fees collected',`${inr(pend)} still pending`,fee,'inr'],[med==null?'—':med<60?med+' s':Math.round(med/60)+' min','First reply time','Median, AI chat enquiries']]
     .map(([v,t,s,c,f])=>`<div class="card kpi"><div class="big"${c!=null?` data-count="${c}" data-fmt="${f||''}"`:''}>${esc(v)}</div><b>${t}</b><span class="small">${esc(s)}</span></div>`).join('');
   const steps=[['new','Enquired'],['qualified','Qualified'],['booked','Booked counselling'],['counselled','Attended'],['admitted','Admitted'],['paid','Fee fully paid']];
   $('#funnel').innerHTML=steps.map(([k,t])=>{const c=reached(k);return`<div class="fr" data-st="${k}" tabindex="0" title="Show these leads"><span class="small">${t}</span><div class="fb" style="width:${n?Math.max(2,c/n*100):0}%"></div><b style="text-align:right">${c}</b></div>`}).join('')+`<p class="small">Lost: ${+summary.lost||0}. Reasons are recorded on each lead.</p>`;
@@ -886,7 +913,7 @@ function renderIgInboxBlock(l){
   const items=igInboxItems;
   const list=items===null?'<p class="muted">Loading Instagram messages…</p>':
     (items.length?items.map(it=>`<div class="msg in">${esc(it.text)}<small>${it.kind==='dm'?'DM':'Comment'} · ${esc(it.username||'Instagram user')} · ${esc(fmtWhen(it.at))}${it.repliedAt?' · Replied':''}</small></div>`).join(''):
-    '<p class="muted">No Instagram comments or DMs synced yet. Use Sync now in Instagram, or wait for the next automatic sync.</p>');
+    '<p class="muted">No Instagram comments or DMs synced yet. Use Sync now in Connect Meta, or wait for the next automatic sync.</p>');
   const latest=items&&items.length?items[items.length-1]:null;
   const dmClosed=!!latest&&latest.kind==='dm'&&(now()-latest.at>=HR*24);
   return `<div class="card tl"><h3 style="font-size:17px;margin-bottom:10px">Instagram</h3>
@@ -925,7 +952,7 @@ function rDrawer(){
      <div class="msgs" style="max-height:340px;border-radius:10px">${(l.messages||[]).map(m=>`<div class="msg ${m.dir}">${esc(m.t)}<small>${esc(m.by||(m.dir==='in'?'Student':'Assistant'))} · ${esc(fmtWhen(m.at))}</small></div>`).join('')||'<span class="muted">No messages logged.</span>'}</div>
      ${['messenger','instagram'].includes(l.platform)&&l.platformUserId?`<label style="margin-top:10px">Reply in ${l.platform==='messenger'?'Messenger':'Instagram'}<textarea id="metaReply" rows="2" maxlength="2000" placeholder="Write a reply"></textarea></label><div class="acts" style="margin-top:8px"><button class="pri" id="metaSend" ${!l.lastInboundAt||now()-l.lastInboundAt>=HR*24?'disabled':''}>Send reply</button><span class="small">${!l.lastInboundAt||now()-l.lastInboundAt>=HR*24?'24-hour reply window closed':'Replies are available for 24 hours after the student’s last message.'}</span></div>`:''}
      <label style="margin-top:10px">Log a message<input id="dMsg" placeholder="What the student said or what you replied"></label>
-     <div class="acts" style="margin-top:8px"><button id="dIn">Student said</button><button id="dOut">We replied</button>${ai?'<button id="dSug">Suggest a reply</button>':''}</div>
+     <div class="acts" style="margin-top:8px"><button id="dIn">Student said</button><button id="dOut">We replied</button>${sample?'<button id="dSug">Suggest a reply</button>':''}</div>
      <p class="small" id="dSugOut"></p></div>
    ${l.platform==='instagram_login'?renderIgInboxBlock(l):''}
    <div class="acts"><button class="ghost" id="dDel" style="color:var(--hot)">Delete lead</button></div>
@@ -962,7 +989,7 @@ function rDrawer(){
 function profileForAI(){const p=profile||{};return{name:p.name,city:p.city,slots:p.slots,courses:p.courses,facts:p.faq}}
 async function assistant(l,incoming){
   const convo=(l.messages||[]).slice(-16).map(m=>(m.dir==='in'?'Student: ':'Institute: ')+m.t).join('\n');
-  if(ai){
+  if(sample){
     const prompt=`You are the admissions assistant for a coaching institute in Tamil Nadu. You help counsellors; you do not replace them.
 INSTITUTE PROFILE (the only facts you may state): ${JSON.stringify(profileForAI()).slice(0,6000)}
 KNOWN ABOUT THIS STUDENT: ${JSON.stringify({name:l.name,phone:l.phone,course:l.course,exam:l.exam,classStage:l.classStage,examYear:l.examYear,mode:l.mode,city:l.city})}
@@ -978,7 +1005,7 @@ RULES:
 - Set handoff true if they are upset, ask for a human, ask about refunds, or you cannot help.
 Return JSON only: {"reply":string,"lang":"en"|"ta"|"tg","fields":{"name":string,"phone":string,"course":string,"exam":string,"classStage":string,"examYear":string,"mode":string,"city":string},"intent":{"fees":boolean,"counselling":boolean,"demo":boolean},"handoff":boolean,"counsellingRequested":string}
 Use "" for unknown fields; copy known values. Match course to a profile course name when possible.`;
-    const r=await ai.json(prompt,{modelTier:'quick',cache:false});
+    const r=await sample.json(prompt,{modelTier:'quick',cache:false});
     if(r&&typeof r.reply==='string')return r;
   }
   return ruleReply(l,incoming||'');
@@ -1004,6 +1031,44 @@ function ruleReply(l,t){
   return{reply,lang,fields:f,intent,handoff:false};
 }
 
+/* ---------- chat view ---------- */
+function rChat(){
+  const l=leads.find(x=>x.id===chatId);
+  $('#chMode').textContent=sample?'AI replies on':'Basic replies (AI not available in this view)';
+  const seen=rChat.seen||0;rChat.seen=l?(l.messages||[]).length:0;
+  $('#msgs').innerHTML=l?(l.messages||[]).map((m,i)=>`<div class="msg ${m.dir==='in'?'in':'out'}${i>=seen?' new':''}">${esc(m.t)}<small>${esc(fmtWhen(m.at))}${m.by&&m.dir==='out'?' · '+esc(m.by):''}</small></div>`).join(''):'<div class="msg out">Hi! Welcome to '+esc(profile?.name||'our institute')+'. How can we help you today? / வணக்கம்! எப்படி உதவலாம்?</div>';
+  if(busy)$('#msgs').insertAdjacentHTML('beforeend','<div class="msg out typing" aria-label="Assistant is typing"><span></span><span></span><span></span></div>');
+  const SUG=['NEET coaching fees evlo?','My son is in 11th. JEE batch timings?','UPSC பயிற்சி எப்போது தொடங்கும்?','Hostel facility iruka?','Instalment la fees kattalama?','My name is Priya, 9876543210','Can we visit on Saturday for counselling?','I want to talk to a person'];
+  $('#chSug').innerHTML=SUG.map(t=>`<button type="button">${esc(t)}</button>`).join('');
+  $('#msgs').scrollTop=1e6;
+  $('#chHead').textContent=l?.name||'Student enquiry';$('.phead .av').textContent=((l?.name||'S').trim()[0]||'S').toUpperCase();
+  if(l){const s=score(l);const prevS=rChat.ps;rChat.ps=s;$('#capBox').innerHTML=`<div class="acts" style="align-items:center;margin-bottom:12px"><span class="big" ${prevS!==s?`data-count="${s}"`:''}>${s}</span><span class="pill">${temp(s)}</span><span class="pill">${esc(SL[l.stage])}</span>${l.handoff?'<span class="pill warn">Needs a counsellor</span>':''}</div>
+    <dl class="kv">${[['Name','name'],['Phone','phone'],['Course','course'],['Exam','exam'],['Class / year','classStage'],['Exam year','examYear'],['Mode','mode'],['City','city']].map(([t,k])=>`<dt>${t}</dt><dd>${esc(l[k]||'—')}</dd>`).join('')}
+    <dt>Language</dt><dd>${{en:'English',ta:'Tamil',tg:'Tanglish'}[l.lang]||'English'}</dd><dt>Asked about</dt><dd>${esc(Object.keys(l.intent||{}).filter(k=>l.intent[k]).join(', ')||'—')}</dd></dl>
+    <div class="acts" style="margin-top:14px"><button id="capOpen">Open lead</button></div>`;$('#capOpen').onclick=()=>openLead(l.id);countUp($('#capBox'))}
+}
+async function chatSend(t){
+  if(busy||!db)return;busy=true;
+  let l=leads.find(x=>x.id===chatId);
+  const isNew=!l;
+  if(!l){const ref=db.collection('leads').doc();chatId=ref.id;l={id:chatId,...newLead($('#chSrc').value)};}
+  else try{const snap=await db.collection('leads').doc(chatId).get();if(snap.exists)l=snap.data()}catch(e){}
+  const msgs=(l.messages||[]).concat({dir:'in',t,at:now()});
+  const dl=detectLang(t);l={...l,messages:msgs,lastIn:now(),lang:dl!=='en'?dl:(l.lang||'en')};
+  await saveLead(chatId,isNew?l:{messages:msgs,lastIn:l.lastIn,lang:l.lang});render();
+  try{
+    const r=await assistant(l,t);const f={};for(const[k,v]of Object.entries(r.fields||{}))if(v&&String(v).trim())f[k]=String(v).trim().slice(0,80);
+    const cur2=leads.find(x=>x.id===chatId)||l;
+    const intent={...(cur2.intent||{})};for(const[k,v]of Object.entries(r.intent||{}))if(v)intent[k]=true;
+    const p={...f,intent,lang:r.lang||cur2.lang,messages:(cur2.messages||msgs).concat({dir:'out',t:r.reply,at:now(),by:sample?'AI assistant':'Auto reply'}).slice(-80),lastOut:now()};
+    if(cur2.firstReplySec==null)p.firstReplySec=Math.round((now()-cur2.lastIn)/1000);
+    if(r.handoff)p.handoff=true;
+    if(cur2.stage==='new'&&(f.course||f.exam||cur2.course||cur2.exam)&&(f.phone||cur2.phone))p.stage='qualified';
+    if(r.counsellingRequested)p.notes=((cur2.notes||'')+`\nAsked for counselling: ${r.counsellingRequested}`).trim();
+    busy=false;await saveLead(chatId,p);
+  }catch(e){busy=false;toast(e.code==='rate_limited'?'AI is busy, try again in a moment':'AI reply failed: '+(e.message||e.code));render()}
+}
+
 /* ---------- modal ---------- */
 function ask(html,btn,fn){$('#modalBody').innerHTML=`<p>${html}</p><div class="acts"><button class="pri" id="mOk">${btn}</button><button id="mNo">Cancel</button></div>`;$('#modal').hidden=false;$('#scrim').hidden=false;
   $('#mNo').onclick=hideModal;$('#mOk').onclick=async()=>{hideModal();await fn()}}
@@ -1020,7 +1085,7 @@ function addLeadForm(){
     const l={...newLead(d.source),...d,exam:c?.exam||'',lastIn:now()};const id=db.collection('leads').doc().id;hideModal();await saveLead(id,l);toast('Lead added')};
 }
 function importForm(){
-  $('#modalBody').innerHTML=`<h2 style="font-size:22px;margin-bottom:8px">Import Meta leads</h2><p class="muted">Paste rows from your Meta lead form export, one per line: <b>name, phone, course, source</b>. A header row is skipped.</p>
+  $('#modalBody').innerHTML=`<h2 style="font-size:22px;margin-bottom:8px">Import leads</h2><p class="muted">Paste rows from your Meta or Google lead form export, one per line: <b>name, phone, course, source</b>. A header row is skipped.</p>
   <textarea id="impT" rows="8" placeholder="Priya S, 9876543210, NEET Long Term, Meta ad form"></textarea><div class="acts" style="margin-top:10px"><button class="pri" id="impGo">Import</button><button id="mNo">Cancel</button></div>`;
   $('#modal').hidden=false;$('#scrim').hidden=false;$('#mNo').onclick=hideModal;
   $('#impGo').onclick=async()=>{const rows=$('#impT').value.split('\n').map(r=>r.split(/,|\t/).map(x=>x.trim())).filter(r=>r[0]&&!/^name$/i.test(r[0]));
@@ -1036,7 +1101,7 @@ function fillSetup(p){p=p||{};$('#pName').value=p.name||'';$('#pCity').value=p.c
 function readSetup(){return{name:$('#pName').value.trim(),city:$('#pCity').value.trim(),phone:$('#pPhone').value.trim(),slots:$('#pSlots').value.trim(),faq:$('#pFaq').value.trim(),
   courses:$$('#courses .crow').map(r=>({name:r.querySelector('.cN').value.trim(),exam:r.querySelector('.cE').value.trim().toUpperCase(),fee:+digits(r.querySelector('.cF').value)||0,batch:r.querySelector('.cB').value.trim()})).filter(c=>c.name)}}
 
-const META_PERMISSIONS=['pages_show_list','pages_read_engagement','pages_manage_metadata','pages_messaging','pages_manage_ads','leads_retrieval','instagram_basic','instagram_manage_messages','ads_read','ads_management','business_management'];
+const META_PERMISSIONS=['pages_show_list','pages_read_engagement','read_insights','pages_manage_metadata','pages_messaging','pages_manage_ads','leads_retrieval','instagram_basic','instagram_manage_insights','instagram_manage_messages','ads_read','ads_management','business_management'];
 function ensureMetaSdk(){
   if(metaSdkPromise)return metaSdkPromise;
   const pending=new Promise((resolve,reject)=>{
@@ -1058,26 +1123,24 @@ async function initializeMetaSdk(config){
 }
 function renderMetaAssets(){
   if(!metaData)return;
-  const c=metaData.connection||{connected:false},pages=metaData.assets?.pages||[],ads=metaData.assets?.adAccounts||[],direct=metaData.assets?.directInstagram;
+  const c=metaData.connection||{connected:false},pages=metaData.assets?.pages||[],ads=metaData.assets?.adAccounts||[];
   const pageSelect=$('#metaPage'),igSelect=$('#metaInstagram'),adSelect=$('#metaAdAccount');
   const keepPage=pageSelect.value||c.selected.pageId||'';
   pageSelect.innerHTML='<option value="">Choose a Facebook Page</option>'+pages.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   pageSelect.value=pages.some(p=>p.id===keepPage)?keepPage:'';
   const selectedPage=pages.find(p=>p.id===pageSelect.value),instagram=selectedPage?.instagramAccounts||[];
   const keepIg=igSelect.value||c.selected.instagramId||'';
-  const igOptions=direct&&!instagram.some(a=>a.id===direct.id)?[...instagram,direct]:instagram;
-  igSelect.innerHTML='<option value="">Choose an Instagram account</option>'+igOptions.map(a=>`<option value="${esc(a.id)}">${esc(a.name||a.username||a.id)}${a.direct?' · direct connection':''}</option>`).join('');
-  igSelect.value=igOptions.some(a=>a.id===keepIg)?keepIg:'';
+  igSelect.innerHTML='<option value="">Choose an Instagram account</option>'+instagram.map(a=>`<option value="${esc(a.id)}">${esc(a.name||a.username||a.id)}</option>`).join('');
+  igSelect.value=instagram.some(a=>a.id===keepIg)?keepIg:'';
   const keepAd=adSelect.value||c.selected.adAccountId||'';
   adSelect.innerHTML='<option value="">Choose an ad account</option>'+ads.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
   adSelect.value=ads.some(a=>a.id===keepAd)?keepAd:'';
-  $('#btnMetaSave').disabled=!(igSelect.value&&(direct?.id===igSelect.value||pageSelect.value&&adSelect.value));
+  $('#btnMetaSave').disabled=!(pageSelect.value&&igSelect.value&&adSelect.value);
 }
 function renderMetaBody(){
   if(!metaData)return;
   const c=metaData.connection||{connected:false},missing=metaData.missingConfig||[],health=metaData.health||{};
-  const direct=metaData.assets?.directInstagram;
-  $('#metaStatus').textContent=c.connected?(c.selected?.pageId?`Connected to ${c.selected?.pageName||'Meta Page'} using the company System User.`:`Instagram @${c.selected?.instagramName||direct?.username||direct?.id||'account'} connected directly. Add a Page and ad account for Ads and lead form reporting.`):direct?`Direct Instagram account @${direct.username||direct.id} is connected. Connect a Meta Page and ad account for Ads and lead form reporting.`:'No Meta Page is selected yet.';
+  $('#metaStatus').textContent=c.connected?`Connected to ${c.selected?.pageName||'Meta assets'} using the company System User.`:'No Meta Page is selected yet.';
   $('#metaMissing').hidden=!missing.length;
   $('#metaMissing').textContent=missing.length?'Add these environment variables to enable the connection: '+missing.join(', '):'';
   const permissionText=health.missingPermissions?.length?`Missing permissions: ${health.missingPermissions.join(', ')}`:'All required permissions granted';
@@ -1088,19 +1151,15 @@ function renderMetaBody(){
   if(health.webhookError)statusRows.push(`Webhook check: ${health.webhookError}`);
   statusRows.push(`Last lead sync: ${c.lastLeadSyncAt?new Date(c.lastLeadSyncAt).toLocaleString():'not yet'}`,`Last analytics sync: ${c.lastAnalyticsSyncAt?new Date(c.lastAnalyticsSyncAt).toLocaleString():'not yet'}`,`Last ads sync: ${c.lastAdsSyncAt?new Date(c.lastAdsSyncAt).toLocaleString():'not yet'}`);
   $('#metaHealth').innerHTML=statusRows.map(x=>`<div>${esc(x)}</div>`).join('');
-  $('#metaConnectionCard').hidden=!window.__authUser?.isAdmin;
-  $('#metaAssetsPanel').hidden=!window.__authUser?.isAdmin||!metaData.assets;
+  $('#metaAssets').hidden=!metaData.assets;
   $('#btnMetaSubscribe').disabled=!c.connected||!health.tokenValid;
   $('#btnMetaLogin').hidden=!metaData.featureFbLogin;
   $('#btnMetaLogin').disabled=!metaData.featureFbLogin||!metaSdkReady;
   if(metaData.assets)renderMetaAssets();
 }
 function rMeta(){
-  if(!window.__authUser)return;
-  $('#staffAccessStatus').textContent=`Signed in as ${window.__authUser.email}. ${window.__authUser.isAdmin?'Administrator':'Staff'} access.`;
-  $('#metaConnectionCard').hidden=!window.__authUser?.isAdmin;
-  $('#metaActivityCard').hidden=!window.__authUser.isAdmin;
-  if(!window.__authUser.isAdmin){$('#metaConnectionCard').hidden=true;$('#metaAssetsPanel').hidden=true;rInstagram();return}
+  if(!window.__authUser?.isAdmin)return;
+  $('#metaActivityCard').hidden=false;
   if(!metaActivityLoaded){
     metaActivityLoaded=true;
     window.admissionData.api('/api/activity?limit=30').then(data=>{
@@ -1114,21 +1173,18 @@ function rMeta(){
       if(data.featureFbLogin&&data.appId&&data.loginConfigId)return initializeMetaSdk(data).then(()=>{metaSdkReady=true;renderMetaBody()});
     }).catch(error=>{$('#metaError').textContent=error.message||'Could not load Meta settings'}).finally(()=>{metaLoading=false});
   }
-  $('#metaConnectionCard').hidden=!window.__authUser?.isAdmin;
   renderMetaBody();
 }
 function renderIgBody(){
   if(!igData)return;
   const c=igData.connection||{connected:false};
-  const isAdmin=!!window.__authUser?.isAdmin;
-  $('#btnIgConnect').hidden=!isAdmin;
-  $('#btnIgDisconnect').hidden=!isAdmin||!c.connected;
-  $('#btnIgSubscribe').hidden=!isAdmin||!c.connected;
-  $('#btnIgSync').hidden=!c.connected;
   $('#igStatus').textContent=c.connected?`Connected to @${c.username||c.igUserId} (${c.accountType||'Instagram'}).`:'No Instagram account is connected yet.';
   $('#btnIgConnect').textContent=c.connected?'Reconnect Instagram':'Connect Instagram';
-  $('#btnIgConnect').disabled=!isAdmin;
-  $('#igError').textContent=isAdmin&&igData.missingConfig?.length?'Add these environment variables in Cloudflare Pages: '+igData.missingConfig.join(', '):'';
+  $('#btnIgDisconnect').hidden=!c.connected;
+  $('#btnIgSubscribe').hidden=!c.connected;
+  $('#btnIgSync').hidden=!c.connected;
+  if(igData.missingConfig?.length)$('#igError').textContent='Add these environment variables to enable the connection: '+igData.missingConfig.join(', ');
+  else $('#igError').textContent='';
   if(!c.connected)$('#igSubStatus').textContent='';
   else if(igSub?.error)$('#igSubStatus').textContent='Webhook subscription: '+igSub.error;
   else if(!igSub)$('#igSubStatus').textContent='Checking webhook subscription…';
@@ -1153,38 +1209,84 @@ function loadIgSubStatus(){
 function renderIgAnalytics(){
   $('#igAnalyticsCard').hidden=!igData?.connection?.connected;
   if(!igData?.connection?.connected)return;
+  const insightsOff=igInsights?.insightsAvailable===false||igInsights?.available===false;
+  const note=igInsights?.insightsNote||igInsights?.note||igMedia?.insightsNote||'';
+  $('#igInsightsNote').hidden=!note;
+  $('#igInsightsNote').textContent=note;
+  if(igInsights){
+    const l7=igInsights.last7||{},l28=igInsights.last28||{};
+    const cards=[[igInsights.followerCount,'Followers'],[l28.reach,'Reach (28d)'],[l28.views,'Views (28d)'],[l28.profileViews,'Profile views (28d)'],[l7.reach,'Reach (7d)'],[l7.views,'Views (7d)']];
+    $('#igKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${insightsOff&&label!=='Followers'?'—':analyticsValue(value)}</b><span>${label}</span></div>`).join('');
+  }
   const posts=igMedia?.items||[];
   $('#igGrid').innerHTML=posts.map(post=>{
     const label=(post.caption||'Instagram post').slice(0,140);
-    const likes=post.like_count??post.insights?.likes,comments=post.comments_count??post.insights?.comments;
-    return`<div class="ig-card"><div class="ig-type">${esc(post.media_type||'POST')}</div><div class="ig-cap">${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</div><div class="ig-stats"><div><b>${analyticsValue(likes)}</b>Likes</div><div><b>${analyticsValue(comments)}</b>Comments</div></div></div>`;
+    const i=post.insights||{};
+    const na=post.insightsAvailable===false;
+    const v=x=>na?'—':analyticsValue(x);
+    return`<div class="ig-card"><div class="ig-type">${esc(post.media_type||'POST')}</div><div class="ig-cap">${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</div><div class="ig-stats"><div><b>${v(i.views)}</b>Views</div><div><b>${v(i.reach)}</b>Reach</div><div><b>${analyticsValue(i.likes)}</b>Likes</div><div><b>${analyticsValue(i.comments)}</b>Comments</div><div><b>${v(i.saved)}</b>Saved</div><div><b>${v(i.shares)}</b>Shares</div></div></div>`;
   }).join('')||'<p class="muted">No Instagram posts yet.</p>';
+  renderIgBestTime();
+}
+function renderIgBestTime(){
+  const el=$('#igBestTime');if(!el)return;
+  if(!igBestTimeData){el.innerHTML='<p class="muted">Loading best-time insights…</p>';return}
+  const{heatmap,bestTimes,note}=igBestTimeData;
+  if(!igBestTimeData.connected||!heatmap?.length){el.innerHTML='';return}
+  const max=Math.max(1,...heatmap.flat());
+  const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const cells=heatmap.map((row,d)=>'<div class="hlabel">'+DAYS[d]+'</div>'+row.map(v=>{
+    const pct=v?Math.round(10+(v/max)*80):0;
+    const bg=v?`color-mix(in srgb,var(--blue) ${pct}%,var(--card2))`:'var(--card2)';
+    return `<div class="hcell" style="background:${bg}" title="${DAYS[d]} ${v?Math.round(v):0}"></div>`;
+  }).join('')).join('');
+  el.innerHTML=`<h3 style="font-size:19px;margin-bottom:6px">Best time to post (IST)</h3>
+    <p class="small">${bestTimes?.length?'Best times: '+esc(bestTimes.join(', ')):'Not enough post history yet to suggest times.'}</p>
+    ${note?`<p class="small">${esc(note)}</p>`:''}
+    <div class="scroll"><div class="heatmap" style="margin-top:10px">${cells}</div></div>`;
+}
+function loadIgBestTime(force){
+  if(igBestTimeLoading)return;
+  igBestTimeLoading=true;
+  window.admissionData.api('/api/instagram/best-time'+(force?'?refresh=1':'')).then(data=>{igBestTimeData=data;renderIgBestTime()})
+    .catch(()=>{igBestTimeData={connected:false,heatmap:[],bestTimes:[]};renderIgBestTime()})
+    .finally(()=>{igBestTimeLoading=false});
 }
 async function loadIgInsightsAndMedia(force){
-  igMedia=await window.admissionData.api(`/api/instagram/media${force?'?refresh=1':''}`);
+  // Load independently so an insights failure never hides the post grid.
+  const [media,insights]=await Promise.allSettled([
+    window.admissionData.api(`/api/instagram/media${force?'?refresh=1':''}`),
+    window.admissionData.api(`/api/instagram/insights${force?'?refresh=1':''}`),
+  ]);
+  igMedia=media.status==='fulfilled'?media.value:null;
+  igInsights=insights.status==='fulfilled'?insights.value:null;
   renderIgAnalytics();
   if(analyticsData)renderAnalytics();
+  const problems=[media.status==='rejected'?(media.reason?.message||'Could not load Instagram posts'):'',insights.status==='rejected'?(insights.reason?.message||'Could not load Instagram insights'):''].filter(Boolean);
   const updated=igMedia?.fetchedAt?`Updated ${new Date(igMedia.fetchedAt).toLocaleString()}`:'';
-  $('#igAnalyticsStatus').textContent=updated;
+  $('#igAnalyticsStatus').textContent=[updated,...problems].filter(Boolean).join(' · ');
 }
 function rInstagram(){
-  if(!window.__authUser)return;
-  $('#staffAccessStatus').textContent=`Signed in as ${window.__authUser.email}. ${window.__authUser.isAdmin?'Administrator':'Staff'} access.`;
+  if(!window.__authUser?.isAdmin)return;
   if(!igData&&!igLoading){
     igLoading=true;$('#igStatus').textContent='Checking connection…';
     window.admissionData.api('/api/instagram/status').then(data=>{
       igData=data;renderIgBody();renderIgAnalytics();
-      if(data.connection?.connected){loadIgSubStatus();loadIgSyncStatus();return loadIgInsightsAndMedia(false)}
+      if(data.connection?.connected){loadIgSubStatus();loadIgSyncStatus();loadIgBestTime();return loadIgInsightsAndMedia(false)}
     }).catch(error=>{$('#igError').textContent=error.message||'Could not load the Instagram connection'}).finally(()=>{igLoading=false});
   }
   renderIgBody();renderIgAnalytics();
 }
 function analyticsValue(value){return Math.round(Number(value)||0).toLocaleString('en-IN')}
 function analyticsCell(value){return value==null||!Number.isFinite(Number(value))?'—':analyticsValue(value)}
-// Instagram Login rows can use the fresh media list when it is newer than the scheduled snapshot.
+// Recent posts: Instagram Login rows take the latest /api/instagram/media insights, which may be newer than the loaded snapshot.
 function postsWithIgMedia(posts){
   if(!igMedia?.items?.length)return posts;
-  const fromMedia=item=>({likes:item.like_count??item.insights?.likes??null,comments:item.comments_count??item.insights?.comments??null});
+  const metric=(item,key,fallback)=>{const v=item.insights?.[key];return v==null?(fallback??null):v};
+  const fromMedia=item=>{const na=item.insightsAvailable===false;return{
+    views:na?null:metric(item,'views'),reach:na?null:metric(item,'reach'),
+    likes:metric(item,'likes',item.like_count),comments:metric(item,'comments',item.comments_count),
+    saved:na?null:metric(item,'saved'),shares:na?null:metric(item,'shares')}};
   const byId=new Map(igMedia.items.map(item=>[String(item.id),item]));
   const seen=new Set();
   const merged=posts.map(post=>{
@@ -1203,46 +1305,71 @@ function renderAnalytics(){
   if(!analyticsData)return;
   $('#btnAnalyticsRefresh').hidden=!window.__authUser?.isAdmin;
   const current=analyticsData.current||{},previous=analyticsData.previous||{},change=analyticsData.change||{};
-  const cards=[['posts','Posts published'],['likes','Likes on those posts'],['comments','Comments on those posts']];
+  const cards=[['views','Views'],['reach','Reach'],['likes','Likes'],['comments','Comments'],['saved','Saved'],['shares','Shares'],['profileViews','Profile views'],['followerCount','Followers']];
   $('#analyticsKpis').innerHTML=cards.map(([key,label])=>{
-    const delta=key==='posts'?'Published during this period':change[key]==null?'No previous period data':`${change[key]>=0?'+':''}${change[key].toFixed(1)}% vs previous period`;
+    const delta=key==='followerCount'&&analyticsData.followerGrowth!=null?`${analyticsData.followerGrowth>=0?'+':''}${analyticsValue(analyticsData.followerGrowth)} vs previous period`:change[key]==null?'No previous comparison':`${change[key]>=0?'+':''}${change[key].toFixed(1)}% vs previous period`;
     return`<div class="tile" style="--c:var(--blue)"><b>${analyticsValue(current[key])}</b><span>${label}</span><small class="small">${esc(delta)}</small></div>`
   }).join('');
-  const coverage=analyticsData.coverage||{};
-  $('#analyticsCoverage').textContent=`${coverage.postsPublishedInPeriod??current.posts??0} posts published in this period; ${coverage.postsWithSnapshots??0} have a collected snapshot. Facebook contributes likes only; Instagram contributes likes and comments.`;
   const series=analyticsData.series||[],chart=$('#analyticsChart');
-  if(!series.length)chart.innerHTML=`<text x="400" y="110" text-anchor="middle" fill="currentColor">No snapshots for this period.${analyticsData.coverage?.historyStartsOn?` History starts ${esc(analyticsData.coverage.historyStartsOn)}.`:' An admin must connect Meta assets and collect the first snapshot.'}</text>`;
+  if(!series.length)chart.innerHTML='<text x="400" y="110" text-anchor="middle" fill="currentColor">No snapshots yet. Use Refresh after connecting Meta.</text>';
   else{
-    const ordered=[...series].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-    const max=Math.max(1,...ordered.flatMap(x=>[Number(x.likes)||0,Number(x.comments)||0])),left=44,right=780,top=18,bottom=190;
-    const plot=(key,color)=>{const points=ordered.map((item,index)=>`${left+(ordered.length<2?0:index*(right-left)/(ordered.length-1))},${bottom-(Number(item[key])||0)/max*(bottom-top)}`).join(' ');return`<polyline fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}"/>`};
-    chart.innerHTML=`<line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="var(--line)"/><text x="${left}" y="16" fill="var(--blue)" font-size="12">Likes</text><text x="${left+52}" y="16" fill="var(--teal)" font-size="12">Comments</text>${plot('likes','var(--blue)')}${plot('comments','var(--teal)')}<text x="${left}" y="212" fill="currentColor" font-size="12">${esc(ordered[0].date)}</text><text x="${right}" y="212" text-anchor="end" fill="currentColor" font-size="12">${esc(ordered.at(-1).date)}</text>`;
+    const max=Math.max(1,...series.map(x=>Number(x.views)||0)),left=36,right=780,top=18,bottom=190;
+    const points=series.map((item,index)=>`${left+(series.length<2?0:index*(right-left)/(series.length-1))},${bottom-(Number(item.views)||0)/max*(bottom-top)}`).join(' ');
+    chart.innerHTML=`<line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="var(--line)"/><polyline fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}"/><text x="${left}" y="212" fill="currentColor" font-size="12">${esc(series[0].date)}</text><text x="${right}" y="212" text-anchor="end" fill="currentColor" font-size="12">${esc(series.at(-1).date)}</text>`;
   }
-  const numericKeys=['likes','comments','leads'];
+  const numericKeys=['views','reach','likes','comments','saved','shares','leads'];
   const posts=postsWithIgMedia([...(analyticsData.posts||[])]).sort((a,b)=>{
-    const key=analyticsSort.key, empty=numericKeys.includes(key)?-1:'', av=key==='name'?(a.name||''):(a[key]??empty),bv=key==='name'?(b.name||''):(b[key]??empty);
+    const key=analyticsSort.key, empty=numericKeys.includes(key)?-1:'', av=a[key]??empty,bv=b[key]??empty;
     const cmp=typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv));
     return cmp*analyticsSort.direction;
   });
-  const headers=[['name','Post'],['network','Network'],['likes','Likes'],['comments','Comments'],['leads','Leads']];
+  const headers=[['name','Post'],['network','Network'],['views','Views'],['reach','Reach'],['likes','Reactions'],['comments','Comments'],['saved','Saved'],['shares','Shares'],['leads','Leads']];
   $('#analyticsPosts').innerHTML=`<thead><tr>${headers.map(([key,label])=>`<th class="${numericKeys.includes(key)?'r':''}"><button class="ghost" data-analytics-sort="${key}">${label}${analyticsSort.key===key?(analyticsSort.direction>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>${posts.map(post=>{
     let image='';try{const u=new URL(post.thumbnailUrl);if(u.protocol==='https:')image=`<img src="${esc(u.href)}" alt="" loading="lazy" width="48" height="48" style="object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px">`}catch(_){ }
     const label=String(post.name||'').slice(0,110)||'Post';
     const title=`<span class="post-title">${esc(label)}</span>`;
-    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${['instagram','instagram_login'].includes(post.network)?'Instagram':'Facebook'}</td>${['likes','comments'].map(key=>`<td class="r">${analyticsCell(post[key])}</td>`).join('')}<td class="r">${analyticsValue(post.leads)}</td></tr>`
-  }).join('')||'<tr><td colspan="5" class="muted">No post snapshots for this period.</td></tr>'}</tbody>`;
+    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${['instagram','instagram_login'].includes(post.network)?'Instagram':'Facebook'}</td>${['views','reach','likes','comments','saved','shares'].map(key=>`<td class="r">${analyticsCell(post[key])}</td>`).join('')}<td class="r">${analyticsValue(post.leads)}</td></tr>`
+  }).join('')||'<tr><td colspan="9" class="muted">No post snapshots for this period.</td></tr>'}</tbody>`;
 }
 function rAnalytics(){
   $('#btnAnalyticsRefresh').hidden=!window.__authUser?.isAdmin;
   if(!analyticsData&&!analyticsLoading){
     analyticsLoading=true;$('#analyticsStatus').textContent='Loading Meta snapshots…';
     const days=Number($('#analyticsDays').value)||30;
-    window.admissionData.api(`/api/analytics?days=${days}`).then(data=>{analyticsData=data;renderAnalytics();$('#analyticsUpdated').textContent=data.fetchedAt?`Updated ${new Date(data.fetchedAt).toLocaleString()}`:'No scheduled snapshot yet';$('#analyticsStatus').textContent=data.coverage?.postsWithSnapshots?'':`No post snapshots in the last ${days} days. An admin can select Meta assets and refresh.`})
+    window.admissionData.api(`/api/analytics?days=${days}`).then(data=>{analyticsData=data;renderAnalytics();$('#analyticsUpdated').textContent=data.fetchedAt?`Updated ${new Date(data.fetchedAt).toLocaleString()}`:'No scheduled snapshot yet';$('#analyticsStatus').textContent=data.posts?.length?'':'No snapshots yet. Select your Meta assets, then use Refresh.'})
       .catch(error=>{$('#analyticsStatus').textContent=error.message||'Could not load Meta Analytics'})
       .finally(()=>{analyticsLoading=false});
   }
   renderAnalytics();
 }
+function adsMoney(value){
+  const currency=adsData?.currency||metaData?.connection?.selected?.adAccountCurrency||'USD';
+  try{return new Intl.NumberFormat('en-IN',{style:'currency',currency,maximumFractionDigits:0}).format(Number(value)||0)}catch(_){return (Number(value)||0).toLocaleString('en-IN')}
+}
+function renderAds(){
+  if(!adsData)return;
+  const rows=adsData.rows||[],totals=rows.reduce((sum,row)=>{sum.spend+=row.spend;sum.leads+=row.leads;sum.customers+=row.customers;sum.platformLeads+=row.platformLeads;return sum},{spend:0,leads:0,customers:0,platformLeads:0});
+  const cards=[[adsMoney(totals.spend),'Spend'],[analyticsValue(totals.platformLeads),'Meta-attributed leads'],[analyticsValue(totals.leads),'CRM leads'],[analyticsValue(totals.customers),'Customers'],[totals.leads?(totals.customers/totals.leads*100).toFixed(1)+'%':'—','CRM conversion']];
+  $('#adsKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${esc(value)}</b><span>${label}</span></div>`).join('');
+  const columns=[['campaignName','Campaign'],['adsetName','Ad set'],['adName','Ad'],['spend','Spend'],['impressions','Impressions'],['reach','Reach'],['clicks','Clicks'],['ctr','CTR'],['platformLeads','Meta leads'],['leads','CRM leads'],['customers','Customers'],['conversion','Conv.'],['costPerLead','Cost / lead'],['costPerCustomer','Cost / customer']];
+  $('#adsTable').innerHTML=`<thead><tr>${columns.map(([,label],index)=>`<th class="${index>2?'r':''}">${label}</th>`).join('')}<th>Open</th></tr></thead><tbody>${rows.map(row=>{
+    const best=adsData.level==='ad'&&row.adId===adsData.bestAdId,worst=adsData.level==='ad'&&row.adId===adsData.worstAdId;
+    const rowStyle=best?'background:color-mix(in srgb,var(--ok) 12%,transparent)':worst?'background:color-mix(in srgb,var(--hot) 12%,transparent)':'';
+    return`<tr style="${rowStyle}"><td>${row.campaignLink?`<a href="${esc(row.campaignLink)}" target="_blank" rel="noopener noreferrer">${esc(row.campaignName||'—')}</a>`:esc(row.campaignName||'—')}${best?' · Best':worst?' · Highest CPL':''}</td><td>${esc(row.adsetName||'—')}</td><td>${esc(row.adName||'—')}</td><td class="r">${adsMoney(row.spend)}</td><td class="r">${analyticsValue(row.impressions)}</td><td class="r">${analyticsValue(row.reach)}</td><td class="r">${analyticsValue(row.clicks)}</td><td class="r">${Number(row.ctr||0).toFixed(2)}%</td><td class="r">${analyticsValue(row.platformLeads)}</td><td class="r">${analyticsValue(row.leads)}</td><td class="r">${analyticsValue(row.customers)}</td><td class="r">${row.leads?Number(row.conversion||0).toFixed(1)+'%':'—'}</td><td class="r">${adsMoney(row.costPerLead)}</td><td class="r">${row.customers?adsMoney(row.costPerCustomer):'—'}</td><td>${row.campaignLink?`<a href="${esc(row.campaignLink)}" target="_blank" rel="noopener noreferrer">Open in Ads Manager</a>`:'—'}</td></tr>`
+  }).join('')||'<tr><td colspan="15" class="muted">No Ads Insights snapshot for this period. Refresh after selecting an ad account.</td></tr>'}</tbody>`;
+}
+function rAds(){
+  $('#btnAdsRefresh').hidden=!window.__authUser?.isAdmin;
+  if(!adsData&&!adsLoading){
+    adsLoading=true;$('#adsStatus').textContent='Loading Ads Insights…';
+    const days=Number($('#adsDays').value)||7,level=$('#adsLevel').value||'ad';
+    window.admissionData.api(`/api/ads?days=${days}&level=${level}`).then(data=>{adsData=data;renderAds();$('#adsUpdated').textContent=data.fetchedAt?`Updated ${new Date(data.fetchedAt).toLocaleString()}`:'';$('#adsStatus').textContent=data.rows?.length?'':'No Ads snapshot yet. Check Connect Meta and wait for the 3-hour sync, or refresh.'})
+      .catch(error=>{$('#adsStatus').textContent=error.message||'Could not load Ads Insights'})
+      .finally(()=>{adsLoading=false});
+  }
+  renderAds();
+}
+
 /* ---------- ad studio ---------- */
 const LANG_LABEL={en:'English',ta:'Tamil',tg:'Tanglish'};
 const EXAM_OPTIONS=['NEET','JEE','UPSC','Other'];
@@ -1256,81 +1383,6 @@ function renderCopySets(copy){
     const allText=[...set.headlines,...set.primaryTexts,set.cta,set.hashtags.join(' ')].join('\n\n');
     return `<div class="lang-block"><h4>${esc(LANG_LABEL[lang]||lang)}</h4>${lines}<div class="acts"><button class="pri" data-copytext="${esc(allText)}">Copy all</button></div></div>`;
   }).join('');
-}
-const CALENDAR_PLAN=[
-  ['Course spotlight','Carousel','Introduce one saved course and exam. Add who it is for and subjects only after faculty review.'],
-  ['Study habit','Reel','Share one practical preparation habit, demonstrated by a teacher. Verify exam guidance before posting.'],
-  ['Real classroom','Reel','Show a real class, teaching material, or campus moment. Get permission before showing student faces.'],
-  ['Student FAQ','Carousel','Answer one question from the institute FAQ or a question counsellors hear often.'],
-  ['Course choice','Carousel','Explain how a student can compare courses and choose a suitable next step. Avoid outcome promises.'],
-  ['Counselling invite','Story','Invite students to ask a course question or request a counselling conversation.'],
-  ['Teacher introduction','Reel','Introduce a real faculty member and let them describe their subject and teaching approach.'],
-  ['Course spotlight','Carousel','Highlight a different saved course, its exam, and the next batch if the profile has one.'],
-  ['Study tip','Carousel','Share one short worked example or revision method reviewed by a subject teacher.'],
-  ['FAQ answer','Story','Turn a verified fee, timing, or course detail from the institute profile into a clear answer.'],
-  ['Behind the scenes','Reel','Show class preparation, study resources, or a real day at the institute. Use only genuine footage.'],
-  ['Ask a counsellor','Story','Invite one question about exam preparation, course fit, or the admission process.'],
-];
-const CALENDAR_CTA={en:'DM us “{key}” for course details.',ta:'பாட விவரங்களுக்கு “{key}” என்று DM செய்யுங்கள்.',tg:'Course details-ku “{key}” nu DM pannunga.'};
-function calendarCopy(item,language,course,city,institute,slots,fact){
-  const key=(course?.exam||course?.name||'COURSE').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16)||'COURSE';
-  const cta=CALENDAR_CTA[language].replace('{key}',key);
-  if(language==='ta'){
-    if(item.pillar.includes('Course'))return`${city} ${course?.name||'பாடநெறி'} ${course?.exam||''} பயிற்சி${course?.batch?` · அடுத்த பேட்ச்: ${course.batch}`:''}. ${cta}`;
-    if(item.pillar.includes('FAQ')&&fact)return`கேள்வி: ${fact} ${cta}`;
-    if(item.pillar.includes('Counselling')||item.pillar.includes('counsellor'))return`உங்கள் தேர்வுக்கான பாடநெறியைத் தேர்ந்தெடுக்க உதவி வேண்டுமா?${slots?` ஆலோசனை நேரம்: ${slots}.`:''} ${cta}`;
-    return`${item.topic} ${cta}`;
-  }
-  if(language==='tg'){
-    if(item.pillar.includes('Course'))return`${city} la ${course?.name||'course'} ${course?.exam||''} coaching${course?.batch?` · Next batch: ${course.batch}`:''}. ${cta}`;
-    if(item.pillar.includes('FAQ')&&fact)return`Common question: ${fact} ${cta}`;
-    if(item.pillar.includes('Counselling')||item.pillar.includes('counsellor'))return`Unga exam-ku right course choose panna help venuma?${slots?` Counselling time: ${slots}.`:''} ${cta}`;
-    return`${item.topic} ${cta}`;
-  }
-  if(item.pillar.includes('Course'))return`${institute} in ${city} offers ${course?.name||'our course'}${course?.exam?` for ${course.exam}`:''}${course?.batch?`. Next batch: ${course.batch}`:''}. ${cta}`;
-  if(item.pillar.includes('FAQ')&&fact)return`A question we hear: ${fact} ${cta}`;
-  if(item.pillar.includes('Counselling')||item.pillar.includes('counsellor'))return`Choosing a course for your exam? Ask our team about your options.${slots?` Counselling hours: ${slots}.`:''} ${cta}`;
-  return`${item.topic} ${cta}`;
-}
-function makeCalendar(language='en'){
-  const courses=profile?.courses||[],city=profile?.city||'[add your city]',institute=profile?.name||'[add institute name]',slots=profile?.slots||'';
-  const facts=String(profile?.faq||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()+1);
-  const items=[];let day=new Date(start),index=0;
-  for(let offset=0;offset<30&&items.length<CALENDAR_PLAN.length;offset++,day.setDate(day.getDate()+1)){
-    if(![2,4,6].includes(day.getDay()))continue;
-    const [pillar,format,topic]=CALENDAR_PLAN[index],course=courses.length?courses[Math.floor(index/2)%courses.length]:null;
-    const fact=facts.length?facts[Math.floor(index/3)%facts.length]:'';
-    const needsReview=/Study|Teacher|class|Course choice|Behind|Ask/.test(pillar);
-    const visual=pillar.includes('Course')?'Use the exact course name/exam/batch from Setup; add one approved detail and a clear final slide.':pillar.includes('FAQ')?'Use a real question and answer from Setup; if none is saved, replace this with a question counsellors actually receive.':pillar.includes('Counselling')||pillar.includes('counsellor')?'Show how to ask for information; do not promise admission, marks, or outcomes.':pillar.includes('class')||pillar.includes('Behind')?'Use genuine institute footage; get consent before showing identifiable students.':'Have a subject teacher check the tip/example before publishing.';
-    const item={id:`cal-${day.getFullYear()}-${day.getMonth()+1}-${day.getDate()}-${index}`,date:new Date(day),pillar,format,topic,visual,status:'idea',courseId:course?.name||'',caption:''};
-    item.caption=calendarCopy(item,language,course,city,institute,slots,fact);
-    if(needsReview&&!item.visual.includes('teacher'))item.visual+=' Review all details before publishing.';
-    items.push(item);index++;
-  }
-  return{items,language,updatedAt:Date.now()};
-}
-const calendarDate=value=>{const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}):String(value||'')};
-async function saveCalendar(){
-  if(!igCalendar)return;
-  try{const data=await window.admissionData.api('/api/adstudio/calendar',{method:'PUT',body:JSON.stringify(igCalendar)});igCalendar=data.calendar||igCalendar;$('#calendarStatus').textContent=`Saved for your team · ${new Date(igCalendar.updatedAt).toLocaleString()}`}
-  catch(error){$('#calendarStatus').textContent=error.message||'Could not save calendar'}
-}
-function renderCalendar(){
-  const host=$('#calendarList');
-  if(!igCalendar?.items?.length){host.innerHTML='<p class="muted">Build a 30-day plan from the institute profile.</p>';return}
-  const courses=profile?.courses||[];
-  host.innerHTML=igCalendar.items.map((item,index)=>`<article class="card" style="padding:16px 20px;display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:12px;align-items:start"><div><b>${esc(calendarDate(item.date))}</b><div class="small">${esc(item.format)}</div></div><div><b>${esc(item.pillar)}</b><div class="small" style="margin-top:4px">${esc(item.topic)}</div><p style="margin:8px 0">${esc(item.caption)}</p><details><summary class="small">Creative notes</summary><p class="small">${esc(item.visual)}</p></details></div><div style="display:grid;gap:8px"><select data-calendar-status="${index}" aria-label="Post status"><option value="idea" ${item.status==='idea'?'selected':''}>Idea</option><option value="drafted" ${item.status==='drafted'?'selected':''}>Drafted</option><option value="posted" ${item.status==='posted'?'selected':''}>Posted</option></select><button data-calendar-copy="${index}">Copy caption</button></div></article>`).join('');
-  $('#btnCalendarCopy').disabled=false;
-  host.querySelectorAll('[data-calendar-status]').forEach(select=>select.onchange=()=>{igCalendar.items[Number(select.dataset.calendarStatus)].status=select.value;saveCalendar()});
-  host.querySelectorAll('[data-calendar-copy]').forEach(button=>button.onclick=()=>{const item=igCalendar.items[Number(button.dataset.calendarCopy)];navigator.clipboard.writeText(item.caption).then(()=>toast('Caption copied')).catch(()=>toast('Could not copy caption'))});
-}
-async function loadCalendar(){
-  if(calendarLoading||igCalendar)return;
-  calendarLoading=true;$('#calendarStatus').textContent='Loading your content calendar…';
-  try{const data=await window.admissionData.api('/api/adstudio/calendar');igCalendar=data.calendar;if(!igCalendar?.items?.length){igCalendar=makeCalendar($('#calendarLanguage').value);await saveCalendar()}else $('#calendarLanguage').value=igCalendar.language||'en';renderCalendar()}
-  catch(error){$('#calendarStatus').textContent=error.message||'Could not load content calendar'}
-  finally{calendarLoading=false}
 }
 function openCopyPanel(post){
   const prefillInst=profile?.name||'',prefillCity=profile?.city||'Chennai';
@@ -1375,16 +1427,13 @@ function renderAdStudio(){
   if(!adStudioData){$('#adStudioStatus').textContent='Loading Instagram posts…';$('#adStudioTop').innerHTML='';$('#adStudioList').innerHTML='';$('#adStudioEmpty').innerHTML='';return}
   if(!adStudioData.connected){
     $('#adStudioStatus').textContent='';$('#adStudioTop').innerHTML='';$('#adStudioList').innerHTML='';
-    const link=window.__authUser?.isAdmin?'<div class="acts" style="justify-content:center;margin-top:12px"><button class="pri" id="btnAdStudioConnect">Instagram</button></div>':'<p class="small" style="text-align:center">Ask an admin to connect Instagram in the Instagram tab.</p>';
+    const link=window.__authUser?.isAdmin?'<div class="acts" style="justify-content:center;margin-top:12px"><button class="pri" id="btnAdStudioConnect">Connect Meta</button></div>':'<p class="small" style="text-align:center">Ask an admin to connect Instagram in Connect Meta.</p>';
     $('#adStudioEmpty').innerHTML=`<div class="card empty">No Instagram account is connected yet. Connect Instagram to see boost recommendations.${link}</div>`;
     const btn=$('#btnAdStudioConnect');if(btn)btn.onclick=()=>location.hash='#meta';
     return;
   }
   $('#adStudioEmpty').innerHTML='';
   const posts=adStudioData.posts||[];
-  const planner=$('#planPost'),keep=planner.value;
-  planner.innerHTML='<option value="">Choose a post</option>'+posts.map(p=>`<option value="${esc(p.id)}">${esc((p.caption||'Instagram post').slice(0,72)||'Instagram post')}</option>`).join('');
-  if(posts.some(p=>p.id===keep))planner.value=keep;else if(posts[0])planner.value=posts[0].id;
   $('#adStudioStatus').textContent=adStudioData.insightsNote||'';
   $('#adStudioUpdated').textContent=adStudioData.fetchedAt?`Updated ${new Date(adStudioData.fetchedAt).toLocaleString()}`:'';
   if(!posts.length){$('#adStudioTop').innerHTML='';$('#adStudioList').innerHTML='<div class="empty">No Instagram posts yet.</div>';return}
@@ -1392,11 +1441,11 @@ function renderAdStudio(){
   $('#adStudioTop').innerHTML=`<div class="card top-pick">
     ${topImg?`<img src="${esc(topImg)}" alt="">`:'<div class="noimg"></div>'}
     <div>
-      <div class="acts" style="align-items:center;margin-bottom:10px"><span class="pill" style="background:var(--blue);color:#fff">Top engagement signal</span><span class="pill">Test in Ads Manager</span></div>
+      <div class="acts" style="align-items:center;margin-bottom:10px"><span class="pill" style="background:var(--blue);color:#fff">Top pick</span><span class="pill">Best for ${esc(top.bestObjective)}</span>${top.insightsMissing?'<span class="pill warn">Insights missing</span>':''}</div>
       <div class="acts" style="align-items:center;gap:18px">
         <div class="ring" style="--sc:${top.score}"><b>${top.score}</b></div>
         <div><div style="font-weight:600;font-size:17px;margin-bottom:4px">${esc((top.caption||'Instagram post').slice(0,140)||'Instagram post')}</div>
-        <div class="small">${analyticsValue(top.metrics.likes)} likes · ${analyticsValue(top.metrics.comments)} comments · ${analyticsValue(top.metrics.interactions)} interactions</div></div>
+        <div class="small">Reach ${analyticsValue(top.metrics.reach)} · Engagement ${top.metrics.engagementRatePct}% · Saves ${analyticsValue(top.metrics.saved)} · Shares ${analyticsValue(top.metrics.shares)}</div></div>
       </div>
       <p class="muted" style="margin-top:12px">${esc(top.why)}</p>
       <div class="acts" style="margin-top:12px">${top.permalink?`<a class="btn" href="${esc(top.permalink)}" target="_blank" rel="noopener noreferrer">View post</a>`:''}<button class="pri" data-compose="${esc(top.id)}">Write ad copy</button></div>
@@ -1406,7 +1455,7 @@ function renderAdStudio(){
     const image=safeImgSrc(post.thumbnail);
     return `<div class="adrow">
       ${image?`<img src="${esc(image)}" alt="">`:'<div class="noimg"></div>'}
-      <div><div style="font-weight:600">${esc((post.caption||'Instagram post').slice(0,90)||'Instagram post')}</div><div class="small">${analyticsValue(post.metrics.likes)} likes · ${analyticsValue(post.metrics.comments)} comments · ${analyticsValue(post.metrics.interactions)} interactions</div></div>
+      <div><div style="font-weight:600">${esc((post.caption||'Instagram post').slice(0,90)||'Instagram post')}</div><div class="small">${esc(post.bestObjective)} · Reach ${analyticsValue(post.metrics.reach)} · Eng ${post.metrics.engagementRatePct}%${post.insightsMissing?' · insights missing':''}</div></div>
       <div class="ascore" style="--sc:${post.score}"><b>${post.score}</b></div>
       <div class="adq acts">${post.permalink?`<a class="btn" href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">View</a>`:''}<button data-compose="${esc(post.id)}">Write ad copy</button></div>
     </div>`;
@@ -1417,7 +1466,6 @@ function renderAdCopies(){
   $('#adCopiesList').innerHTML=items.length?items.map((item,i)=>`<div><div class="ac-row" data-i="${i}"><b>${esc(item.exam||'Ad copy')}</b> <span class="small">· ${esc(item.tone)} · ${esc(item.language==='all'?'All languages':(LANG_LABEL[item.language]||item.language))} · ${esc(item.instituteName||'')}${item.city?' · '+esc(item.city):''} · ${esc(ago(item.createdAt))}</span></div><div class="ac-body" id="acBody${i}" hidden></div></div>`).join(''):'<p class="muted">Nothing saved yet. Generate ad copy from a post above.</p>';
 }
 function rAdStudio(){
-  loadCalendar();
   if(!adStudioData&&!adStudioLoading){
     adStudioLoading=true;$('#adStudioStatus').textContent='Loading Instagram posts…';
     window.admissionData.api('/api/adstudio/recommend').then(data=>{adStudioData=data;renderAdStudio()})
@@ -1433,7 +1481,7 @@ function rAdStudio(){
 }
 
 /* ---------- wiring ---------- */
-const VIEWS=['inbox','followups','pipeline','reports','analytics','adstudio','setup','meta'];
+const VIEWS=['inbox','chat','followups','pipeline','reports','analytics','ads','adstudio','setup','meta'];
 const route=()=>{const h=location.hash.slice(1);show(VIEWS.includes(h)?h:'inbox')};
 window.addEventListener('hashchange',route);
 $('#tiles').onclick=e=>{const b=e.target.closest('[data-tile]');if(!b)return;const k=b.dataset.tile;if(k==='fu'){location.hash='#followups';return}filter=filter===k?'all':k;rInbox()};
@@ -1452,6 +1500,7 @@ const goFilter=f=>{filter=f;location.hash='#inbox';if(view==='inbox')rInbox()};
 $('#funnel').onclick=e=>{const r=e.target.closest('[data-st]');if(r)goFilter('stage:'+r.dataset.st)};
 $('#bySrc').onclick=e=>{const r=e.target.closest('[data-src]');if(r)goFilter('src:'+r.dataset.src)};
 ['#funnel','#bySrc'].forEach(s=>$(s).onkeydown=e=>{if(e.key==='Enter')$(s).onclick(e)});
+$('#chSug').onclick=e=>{const b=e.target.closest('button');if(b&&!busy)chatSend(b.textContent)};
 $('#leadList').onclick=openFrom;$('#board').onclick=openFrom;
 $('#leadList').onkeydown=e=>{if(e.key==='Enter')openFrom(e)};$('#board').onkeydown=e=>{if(e.key==='Enter')openFrom(e)};
 $('#scrim').onclick=()=>{hideModal();closeLead()};
@@ -1460,12 +1509,20 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideModal();closeLe
 $('#period').onchange=rReports;
 $('#analyticsDays').onchange=()=>{analyticsData=null;if(view==='analytics')rAnalytics()};
 $('#btnAnalyticsRefresh').onclick=async()=>{
-  const button=$('#btnAnalyticsRefresh');button.disabled=true;$('#analyticsStatus').textContent='Refreshing Instagram post engagement…';
+  const button=$('#btnAnalyticsRefresh');button.disabled=true;$('#analyticsStatus').textContent='Refreshing Instagram and Page insights…';
   try{await window.admissionData.api('/api/meta/refresh-analytics',{method:'POST',body:'{}'});analyticsData=await window.admissionData.api(`/api/analytics?days=${Number($('#analyticsDays').value)||30}`);renderAnalytics();$('#analyticsUpdated').textContent=`Updated ${new Date(analyticsData.fetchedAt||Date.now()).toLocaleString()}`;$('#analyticsStatus').textContent=''}
   catch(error){$('#analyticsStatus').textContent=error.message||'Meta Analytics refresh failed'}
   finally{button.disabled=false}
 };
 $('#analyticsPosts').onclick=e=>{const button=e.target.closest('[data-analytics-sort]');if(!button)return;const key=button.dataset.analyticsSort;analyticsSort=analyticsSort.key===key?{key,direction:-analyticsSort.direction}:{key,direction:key==='name'||key==='network'?1:-1};renderAnalytics()};
+$('#adsDays').onchange=()=>{adsData=null;if(view==='ads')rAds()};
+$('#adsLevel').onchange=()=>{adsData=null;if(view==='ads')rAds()};
+$('#btnAdsRefresh').onclick=async()=>{
+  const button=$('#btnAdsRefresh');button.disabled=true;$('#adsStatus').textContent='Refreshing Meta Ads Insights…';
+  try{await window.admissionData.api('/api/meta/refresh-ads',{method:'POST',body:'{}'});adsData=await window.admissionData.api(`/api/ads?days=${Number($('#adsDays').value)||7}&level=${$('#adsLevel').value||'ad'}`);renderAds();$('#adsUpdated').textContent=`Updated ${new Date(adsData.fetchedAt||Date.now()).toLocaleString()}`;$('#adsStatus').textContent=''}
+  catch(error){$('#adsStatus').textContent=error.message||'Meta Ads refresh failed'}
+  finally{button.disabled=false}
+};
 $('#btnAdStudioRefresh').onclick=async()=>{
   const button=$('#btnAdStudioRefresh');button.disabled=true;$('#adStudioStatus').textContent='Refreshing Instagram posts…';
   try{adStudioData=await window.admissionData.api('/api/adstudio/recommend?refresh=1');renderAdStudio();toast('Ad Studio refreshed')}
@@ -1473,23 +1530,6 @@ $('#btnAdStudioRefresh').onclick=async()=>{
   finally{button.disabled=false}
 };
 $('#btnAdStudioCompose').onclick=()=>openCopyPanel(null);
-$('#btnCalendarBuild').onclick=async()=>{igCalendar=makeCalendar($('#calendarLanguage').value);renderCalendar();await saveCalendar()};
-$('#calendarLanguage').onchange=async()=>{if(igCalendar?.items?.length){igCalendar=makeCalendar($('#calendarLanguage').value);renderCalendar();await saveCalendar()}};
-$('#btnCalendarCopy').onclick=()=>{const text=(igCalendar?.items||[]).map(item=>`${calendarDate(item.date)} · ${item.pillar}\n${item.caption}`).join('\n\n');navigator.clipboard.writeText(text).then(()=>toast('Calendar captions copied')).catch(()=>toast('Could not copy captions'))};
-$('#btnPlanBuild').onclick=()=>{
-  const post=(adStudioData?.posts||[]).find(p=>p.id===$('#planPost').value);
-  const area=$('#planArea').value.trim(),daily=Number($('#planDaily').value),days=Number($('#planDays').value);
-  if(!post)return $('#planOutput').textContent='Choose an Instagram post first.';
-  if(!area)return $('#planOutput').textContent='Enter the city or area you serve.';
-  if(!Number.isFinite(daily)||daily<100||daily>100000)return $('#planOutput').textContent='Set a daily budget between ₹100 and ₹100,000.';
-  if(!Number.isInteger(days)||days<1||days>30)return $('#planOutput').textContent='Set a duration between 1 and 30 days.';
-  const goal=$('#planGoal').value,goalName={engagement:'Post engagement',messages:'Instagram messages',website:'Website visits'}[goal];
-  const total=daily*days,caption=(post.caption||'Instagram post').replace(/\s+/g,' ').trim();
-  const lines=[`INSTAGRAM CAMPAIGN BRIEF`,`Post: ${caption||'Instagram post'}`,`Post link: ${post.permalink||'Open the post from Instagram'}`,`Objective: ${goalName}`,`Audience: ${area}, ages ${$('#planAge').value}`,`Budget: ₹${daily.toLocaleString('en-IN')} per day for ${days} days`,`Planned spend: ₹${total.toLocaleString('en-IN')} (before any applicable taxes)`,`Creative: Use the existing post; check crop, text legibility and destination before publishing`,`Measurement: Track ${goal==='messages'?'new conversations and qualified admissions enquiries':goal==='website'?'landing-page visits and enquiries':'engagement and saves'}, then compare cost per qualified enquiry`,`Review: Confirm audience, placements, budget, dates and destination in Meta Ads Manager before publishing`];
-  $('#planOutput').innerHTML=lines.map(line=>`<div>${esc(line)}</div>`).join('');
-  $('#planTotal').textContent=`Planned spend: ₹${total.toLocaleString('en-IN')}`;$('#btnPlanCopy').hidden=false;
-};
-$('#btnPlanCopy').onclick=()=>{const lines=[...$('#planOutput').querySelectorAll('div')].map(x=>x.textContent).join('\n');navigator.clipboard.writeText(lines).then(()=>toast('Campaign brief copied')).catch(()=>toast('Could not copy campaign brief'))};
 const composeFrom=e=>{const b=e.target.closest('[data-compose]');if(b){const post=(adStudioData?.posts||[]).find(p=>p.id===b.dataset.compose);openCopyPanel(post||null)}};
 $('#adStudioTop').onclick=composeFrom;$('#adStudioList').onclick=composeFrom;
 $('#adCopiesList').onclick=e=>{const row=e.target.closest('.ac-row');if(!row)return;const i=+row.dataset.i;const body=$('#acBody'+i);const item=(adCopiesData||[])[i];if(!item)return;
@@ -1498,6 +1538,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-copytext]'
   navigator.clipboard.writeText(b.dataset.copytext).then(()=>toast('Copied')).catch(()=>toast('Could not copy'))});
 $('#btnAdd').onclick=()=>db?addLeadForm():toast('Database not connected');
 $('#btnImport').onclick=()=>db?importForm():toast('Database not connected');
+$('#chForm').onsubmit=e=>{e.preventDefault();const t=$('#chIn').value.trim();if(!t)return;$('#chIn').value='';chatSend(t)};
+$('#btnNewChat').onclick=()=>{chatId=null;rChat.seen=0;$('#capBox').textContent='New enquiry started. Type as the student.';rChat()};
 $('#btnAddCourse').onclick=()=>$('#courses').insertAdjacentHTML('beforeend',courseRow());
 $('#courses').onclick=e=>{if(e.target.closest('.cX'))e.target.closest('.crow').remove()};
 $('#btnSaveProf').onclick=async()=>{if(!db)return toast('Database not connected');const p=readSetup();try{await db.doc('config/profile').set({...p,updatedAt:now()});toast('Setup saved')}catch(e){toast('Could not save: '+(e.message||e.code))}};
@@ -1539,7 +1581,7 @@ $('#btnIgConnect').onclick=async()=>{
 };
 $('#btnIgDisconnect').onclick=async()=>{
   const button=$('#btnIgDisconnect');button.disabled=true;$('#igError').textContent='';
-  try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igSub=null;rInstagram();toast('Instagram disconnected')}
+  try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igInsights=null;igSub=null;rInstagram();toast('Instagram disconnected')}
   catch(e){$('#igError').textContent=e.message||'Could not disconnect Instagram'}finally{button.disabled=false}
 };
 $('#btnIgSubscribe').onclick=async()=>{
@@ -1548,9 +1590,9 @@ $('#btnIgSubscribe').onclick=async()=>{
   catch(e){$('#igError').textContent=e.message||'Could not subscribe Instagram webhooks'}finally{button.disabled=false}
 };
 $('#btnIgRefresh').onclick=async()=>{
-  const button=$('#btnIgRefresh');button.disabled=true;$('#igAnalyticsStatus').textContent='Refreshing Instagram posts…';
-  try{await loadIgInsightsAndMedia(true);toast('Instagram posts refreshed')}
-  catch(e){$('#igAnalyticsStatus').textContent=e.message||'Could not refresh Instagram posts'}finally{button.disabled=false}
+  const button=$('#btnIgRefresh');button.disabled=true;$('#igAnalyticsStatus').textContent='Refreshing Instagram posts and insights…';
+  try{await loadIgInsightsAndMedia(true);igBestTimeData=null;loadIgBestTime(true);toast('Instagram insights refreshed')}
+  catch(e){$('#igAnalyticsStatus').textContent=e.message||'Could not refresh Instagram insights'}finally{button.disabled=false}
 };
 $('#btnIgSync').onclick=async()=>{
   const button=$('#btnIgSync');button.disabled=true;$('#igSyncStatus').textContent='Syncing Instagram comments and DMs…';
@@ -1558,11 +1600,12 @@ $('#btnIgSync').onclick=async()=>{
     toast(`Synced: ${igSyncData.newLeads||0} new lead(s), ${igSyncData.updatedLeads||0} updated`)}
   catch(e){$('#igSyncStatus').textContent=e.message||'Instagram sync failed'}finally{button.disabled=false}
 };
-$('#btnBrain').onclick=async()=>{const t=$('#siteText').value.trim();if(!t)return toast('Paste some website text first');if(!ai){$('#brainMsg').textContent='AI is not available in this view.';return}
+$('#btnBrain').onclick=async()=>{const t=$('#siteText').value.trim();if(!t)return toast('Paste some website text first');if(!sample){$('#brainMsg').textContent='AI is not available in this view.';return}
   $('#brainMsg').textContent='Reading…';
-  try{const r=await ai.json(`Extract a coaching institute profile from this website text. Only use facts stated in the text; leave unknown fields "" or fee 0. Return JSON {"name":string,"city":string,"phone":string,"slots":string,"courses":[{"name":string,"exam":string,"fee":number,"batch":string}],"faq":string} where faq is short factual lines (hostel, scholarships, timings, instalments, material, results only if stated).\n\nTEXT:\n${t.slice(0,12000)}`,{modelTier:'default',cache:false});
+  try{const r=await sample.json(`Extract a coaching institute profile from this website text. Only use facts stated in the text; leave unknown fields "" or fee 0. Return JSON {"name":string,"city":string,"phone":string,"slots":string,"courses":[{"name":string,"exam":string,"fee":number,"batch":string}],"faq":string} where faq is short factual lines (hostel, scholarships, timings, instalments, material, results only if stated).\n\nTEXT:\n${t.slice(0,12000)}`,{modelTier:'default',cache:false});
     const cur3=readSetup();fillSetup({...cur3,...Object.fromEntries(Object.entries(r||{}).filter(([k,v])=>v&&(!Array.isArray(v)||v.length)))});$('#brainMsg').textContent='Filled. Check the fields, then Save setup.'}
   catch(e){$('#brainMsg').textContent='Could not read it: '+(e.message||e.code)}};
+$('#btnClearSample').onclick=()=>toast('This company database has no sample leads.');
 $('#btnMore').onclick=async()=>{const b=$('#btnMore');b.disabled=true;try{await window.admissionData.loadMoreLeads()}catch(e){toast('Could not load older leads: '+(e.message||e.code))}finally{b.disabled=false;b.hidden=!window.admissionData.hasMoreLeads}};
 $('#btnCsv').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';$('#dataMsg').textContent='Loading leads…';
   try{const all=await window.admissionData.fetchAllLeads();const csv=['Name,Phone,Course,Exam,Class,Source,Stage,Score,Fee total,Fee paid,Created'].concat(all.map(l=>[l.name,l.phone,l.course,l.exam,l.classStage,l.source,SL[l.stage],score(l),l.fee?.total||0,l.fee?.paid||0,new Date(l.createdAt).toLocaleDateString('en-IN')].map(q).join(','))).join('\n');await navigator.clipboard.writeText(csv);$('#dataMsg').textContent=all.length+' leads copied. Paste into Excel or Sheets.'}catch(e){$('#dataMsg').textContent='Copy was blocked or the leads could not be loaded.'}};
@@ -1581,14 +1624,14 @@ $('#btnCsv').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'
 route();
 (async()=>{
   await window.__authReady;
-  ai=await window.admissionData.loadAI();
+  sample=await window.admissionData.loadSample();
   db=window.admissionData.db;
   if(!db){$('#conn').textContent='Database unavailable';$('#leadList').innerHTML='<div class="empty">The company database is not available. Check the D1 binding.</div>';return}
   const timer=setTimeout(()=>{$('#conn').textContent='Still connecting: data may be out of date'},10000);
   db.doc('config/profile').onSnapshot(s=>{profile=s.exists?s.data():null;if(view!=='setup'||!$('#pName').value)fillSetup(profile);render()},e=>toast('Profile error: '+e.code));
   db.collection('leads').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(timer);$('#conn').textContent='Live';$('#conn').classList.add('live')}
     leads=s.docs.map(d=>({id:d.id,...d.data()}));render();if(cur){db.collection('leads').doc(cur).get().then(detail=>{if(detail.exists&&cur===detail.id){const i=leads.findIndex(l=>l.id===cur);if(i>=0)leads[i]={...leads[i],...detail.data()};rDrawer()}}).catch(()=>{})}},e=>{clearTimeout(timer);$('#conn').textContent='Database error: '+e.message});
-  setInterval(()=>{if($('#drawer').hidden)render()},60000);
+  setInterval(()=>{if(!busy&&$('#drawer').hidden)render()},60000);
   const syncInstagramInbox=()=>{window.admissionData.api('/api/instagram/sync',{method:'POST',body:'{}'}).catch(()=>{})};
   syncInstagramInbox();
   setInterval(syncInstagramInbox,3*60*1000);

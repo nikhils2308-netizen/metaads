@@ -14,7 +14,7 @@ export async function onRequestPost({ request, env }) {
   const text = clean(body?.text, 2000);
   if (!leadId || !text) return json(400, { error: "Choose a lead and enter a message" });
   try {
-    const lead = await env.DB.prepare(`SELECT id, platform, platform_user_id, platform_page_id, last_inbound_at, first_reply_sec
+    const lead = await env.DB.prepare(`SELECT id, platform, platform_user_id, platform_page_id, last_inbound_at
       FROM leads WHERE id = ? LIMIT 1`).bind(leadId).first();
     if (!lead) return json(404, { error: "Lead not found" });
     if (!["messenger", "instagram"].includes(lead.platform) || !lead.platform_user_id || !lead.platform_page_id)
@@ -22,7 +22,7 @@ export async function onRequestPost({ request, env }) {
     if (!lead.last_inbound_at || Date.now() - lead.last_inbound_at >= DAY_MS)
       return json(409, { error: "The 24-hour reply window has closed. Use the WhatsApp click-to-chat link or contact the student through another consented channel." });
     const connection = await getSelectedMeta(env.DB, env);
-    if (!connection?.pageToken) return json(503, { error: "Connect a Meta Page in Meta setup before sending replies" });
+    if (!connection?.pageToken) return json(503, { error: "Connect Meta and select a Page before sending replies" });
     const expectedBusinessId = lead.platform === "instagram" ? connection.selected.instagramId : connection.page.id;
     if (!expectedBusinessId || lead.platform_page_id !== expectedBusinessId) return json(403, { error: "This conversation is not for the selected Meta asset" });
     if (connection.record.expiresAt && connection.record.expiresAt <= Date.now()) return json(409, { error: "Meta authorization expired. Reconnect the Meta account." });
@@ -43,8 +43,7 @@ export async function onRequestPost({ request, env }) {
         (id, lead_id, client_key, platform_message_id, dir, text, by, at, platform, status, metadata_json)
         VALUES (?, ?, ?, ?, 'out', ?, 'Counsellor', ?, ?, 'sent', '{}')`)
         .bind(crypto.randomUUID(), leadId, `${lead.platform}:${result.message_id}`, clean(result.message_id, 240), text, now, lead.platform),
-      env.DB.prepare("UPDATE leads SET last_out = ?, updated_at = ?, first_reply_sec = COALESCE(first_reply_sec, ?) WHERE id = ?")
-        .bind(now, now, lead.first_reply_sec == null && lead.last_inbound_at ? Math.max(0, Math.round((now - lead.last_inbound_at) / 1000)) : null, leadId),
+      env.DB.prepare("UPDATE leads SET last_out = ?, updated_at = ? WHERE id = ?").bind(now, now, leadId),
     ]);
     return json(200, { ok: true, message: { id: result.message_id, dir: "out", t: text, by: "Counsellor", at: now, platform: lead.platform, status: "sent" } });
   } catch {
