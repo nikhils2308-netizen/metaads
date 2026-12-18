@@ -35,8 +35,8 @@ export async function onRequestPost({ request, env }) {
     if (!debug?.is_valid || String(debug.app_id) !== String(env.META_APP_ID)) return json(401, { error: "Meta authorization could not be verified for this app" });
     const permissions = scopesFrom(debug);
     const missingPermissions = [
-      "pages_show_list", "pages_read_engagement", "read_insights", "pages_manage_metadata", "pages_messaging",
-      "pages_manage_ads", "leads_retrieval", "instagram_basic", "instagram_manage_insights",
+      "pages_show_list", "pages_read_engagement", "pages_manage_metadata", "pages_messaging",
+      "pages_manage_ads", "leads_retrieval", "instagram_basic",
       "instagram_manage_messages", "ads_read", "ads_management", "business_management",
     ].filter((permission) => !permissions.includes(permission));
     if (missingPermissions.length) return json(403, { error: `Meta did not grant all requested permissions: ${missingPermissions.join(", ")}`, missingPermissions });
@@ -86,10 +86,10 @@ export async function onRequestPost({ request, env }) {
       adAccounts,
       selected: previous?.selected || {},
     };
-    if (!pages.some((page) => page.id === record.selected.pageId)) record.selected.pageId = "";
+    if (!pages.some((page) => page.id === record.selected.pageId) && previous?.page?.id !== record.selected.pageId) record.selected.pageId = "";
     const selectedPage = pages.find((page) => page.id === record.selected.pageId);
-    if (!selectedPage?.instagramAccounts.some((item) => item.id === record.selected.instagramId)) record.selected.instagramId = "";
-    if (!adAccounts.some((item) => item.id === record.selected.adAccountId)) record.selected.adAccountId = "";
+    if (selectedPage && !selectedPage?.instagramAccounts.some((item) => item.id === record.selected.instagramId)) record.selected.instagramId = "";
+    if (record.selected.adAccountId && !adAccounts.some((item) => item.id === record.selected.adAccountId)) record.selected.adAccountId = "";
     await persistMetaConnection(env.DB, record);
     await logMetaActivity(env.DB, auth.user, "meta_facebook_login_compat_connected");
     return json(200, {

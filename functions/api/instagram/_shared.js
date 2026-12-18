@@ -13,7 +13,6 @@ export function configError(env) {
   if (!env.META_APP_ID) missing.push("META_APP_ID");
   if (!env.INSTAGRAM_CONFIG_ID) missing.push("INSTAGRAM_CONFIG_ID");
   if (!env.META_APP_SECRET) missing.push("META_APP_SECRET");
-  if (!env.META_VERIFY_TOKEN) missing.push("META_VERIFY_TOKEN");
   if (!/^[0-9a-f]{64}$/i.test(String(env.TOKEN_ENC_KEY || "").trim())) missing.push("TOKEN_ENC_KEY (64 hexadecimal characters)");
   if (!/^v\d+\.\d+$/.test(String(env.META_API_VERSION || "").trim())) missing.push("META_API_VERSION (set a currently supported Graph API version)");
   if (!String(env.SESSION_SECRET || "").trim() || String(env.SESSION_SECRET).length < 32) missing.push("SESSION_SECRET (32+ characters)");
@@ -62,12 +61,4 @@ export async function subscribeInstagramWebhooks(env, igUserId, token) {
   const record = { subscribedAt: Date.now(), subscribedFields: INSTAGRAM_WEBHOOK_FIELDS.split(",") };
   await saveSettings(env.DB, "instagram_webhook", record);
   return record;
-}
-
-// instagram_manage_insights is not granted by this app's Business Login
-// configuration; insights calls must fail soft rather than error the request.
-export function isPermissionError(error) {
-  const code = Number(error?.code);
-  if ([10, 200, 294, 299, 3918, 10800].includes(code)) return true;
-  return /permission/i.test(String(error?.message || ""));
 }

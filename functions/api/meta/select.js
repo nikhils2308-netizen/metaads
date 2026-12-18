@@ -1,6 +1,7 @@
 import { isSameOrigin } from "../../../lib/verify.js";
 import { decryptMetaToken, encryptMetaToken, getMetaConnection, logMetaActivity, metaText, persistMetaConnection, publicMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
 import { graphList, json, metaVersion, safeMetaError } from "./_shared.js";
+import { getConnectedInstagram } from "../../../lib/instagram-connect.js";
 
 export async function onRequestPut({ request, env }) {
   const auth = await requireAdmin(request, env);
@@ -13,7 +14,7 @@ export async function onRequestPut({ request, env }) {
   const pageId = String(body?.pageId || "").trim();
   const instagramId = String(body?.instagramId || "").trim();
   const adAccountId = String(body?.adAccountId || "").trim();
-  if (!pageId || !instagramId || !adAccountId) return json(400, { error: "Choose one Page, Instagram account, and ad account" });
+  if (!instagramId) return json(400, { error: "Choose an Instagram account" });
   try {
     const previous = await getMetaConnection(env.DB);
     let pages, adAccounts;
@@ -25,30 +26,40 @@ export async function onRequestPut({ request, env }) {
     } else if (String(env.FEATURE_FB_LOGIN || "").toLowerCase() === "true" && previous?.userToken) {
       pages = previous.pages || [];
       adAccounts = previous.adAccounts || [];
-    } else return json(503, { error: "META_SYSTEM_TOKEN is not configured" });
-    const page = pages.find((item) => String(item.id) === pageId && (item.access_token || item.token));
-    if (!page) return json(400, { error: "That Page is no longer available to the Meta System User. Refresh assets and try again." });
-    const instagram = page.instagram_business_account || page.instagramAccounts?.find((item) => String(item.id) === instagramId);
-    if (!instagram?.id || String(instagram.id) !== instagramId) return json(400, { error: "Choose the Instagram account linked to the selected Page" });
+    } else if (!pageId) { pages = []; adAccounts = []; }
+    else return json(503, { error: "META_SYSTEM_TOKEN is not configured" });
+    const page = pageId ? pages.find((item) => String(item.id) === pageId && (item.access_token || item.token)) : null;
+    const instagram = page?.instagram_business_account || page?.instagramAccounts?.find((item) => String(item.id) === instagramId);
+    let directAccount = null;
+    if (!pageId || !page || !instagram?.id || String(instagram.id) !== instagramId) {
+      directAccount = await env.DB.prepare("SELECT ig_user_id, username, account_type FROM instagram_accounts WHERE ig_user_id = ? LIMIT 1").bind(instagramId).first();
+      if (!directAccount) return json(400, { error: "Choose an Instagram account linked to the selected Page or an authorized direct Instagram account" });
+      const direct = await getConnectedInstagram(env.DB, env);
+      if (!direct || direct.igUserId !== instagramId) return json(403, { error: "Direct Instagram authorization is unavailable; reconnect it and try again" });
+    }
     const adAccount = adAccounts.find((item) => String(item.id) === adAccountId);
-    if (!adAccount) return json(400, { error: "That ad account is no longer available to the Meta System User" });
-    const pageToken = page.access_token || await decryptMetaToken(page.token, env, `meta:page:${pageId}`);
+    if (pageId && !page) return json(400, { error: "Choose a Page returned by the connected Meta business" });
+    if (adAccountId && !adAccount) return json(400, { error: "That ad account is no longer available to the Meta System User" });
+    if (page && (!adAccountId || !adAccount)) return json(400, { error: "Choose an ad account for the selected Page" });
+    if (!page && adAccountId) return json(400, { error: "Choose a Page before saving an ad account" });
+    const pageToken = page ? page.access_token || await decryptMetaToken(page.token, env, `meta:page:${pageId}`) : "";
     const record = {
       schemaVersion: 2,
       ...(previous?.userToken ? { userToken: previous.userToken, pages: previous.pages || [], adAccounts: previous.adAccounts || [] } : {}),
       connectedAt: previous?.connectedAt || Date.now(),
       selected: {
-        pageId, instagramId, instagramName: metaText(instagram.name || instagram.username || "", 160),
-        adAccountId, adAccountName: metaText(adAccount.name || adAccount.account_id || adAccount.id, 200), adAccountNumber: metaText(adAccount.account_id || adAccount.id.replace(/^act_/, ""), 80), adAccountCurrency: metaText(adAccount.currency, 3),
+        pageId: page ? pageId : "", instagramId, instagramName: metaText(instagram?.name || instagram?.username || directAccount?.username || "", 160),
+        adAccountId: adAccount?.id || "", adAccountName: metaText(adAccount?.name || adAccount?.account_id || adAccount?.id || "", 200), adAccountNumber: metaText(adAccount?.account_id || adAccount?.id?.replace(/^act_/, "") || "", 80), adAccountCurrency: metaText(adAccount?.currency || "", 3),
       },
-      page: {
+      ...(page ? { page: {
         id: pageId, name: metaText(page.name || pageId, 160),
         token: await encryptMetaToken(pageToken, env, `meta:page:${pageId}`),
-      },
+      } } : {}),
       lastLeadSyncAt: previous?.lastLeadSyncAt || 0,
       lastAnalyticsSyncAt: previous?.lastAnalyticsSyncAt || 0,
       lastAdsSyncAt: previous?.lastAdsSyncAt || 0,
     };
+    if (!page && previous?.page?.token) record.page = previous.page;
     await persistMetaConnection(env.DB, record);
     await logMetaActivity(env.DB, auth.user, "meta_assets_selected", pageId);
     return json(200, { connection: publicMetaConnection(record) });

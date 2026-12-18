@@ -1,7 +1,7 @@
 import { decryptMetaToken, getMetaConnection, publicMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
 import { configError, graphGet, graphList, json, metaVersion, safeMetaError } from "./_shared.js";
 
-const REQUIRED = ["pages_show_list", "pages_read_engagement", "read_insights", "pages_manage_metadata", "pages_messaging", "pages_manage_ads", "leads_retrieval", "instagram_basic", "instagram_manage_insights", "instagram_manage_messages", "ads_read", "ads_management", "business_management"];
+const REQUIRED = ["pages_show_list", "pages_read_engagement", "pages_manage_metadata", "pages_messaging", "pages_manage_ads", "leads_retrieval", "instagram_basic", "instagram_manage_messages", "ads_read", "ads_management", "business_management"];
 
 export async function onRequestGet({ request, env }) {
   const auth = await requireAdmin(request, env);
@@ -17,13 +17,17 @@ export async function onRequestGet({ request, env }) {
     apiVersion: metaVersion(env),
     missingConfig: configError(env),
     connection: publicMetaConnection(record),
-    assets: { pages: [], adAccounts: [] },
+    assets: { pages: [], adAccounts: [], directInstagram: null },
     health: { tokenValid: false, permissions: [], missingPermissions: REQUIRED, webhookSubscribed: false, error: "" },
   };
   if (response.featureFbLogin) {
     if (!env.META_APP_ID) response.missingConfig.push("META_APP_ID");
     if (!env.META_LOGIN_CONFIG_ID) response.missingConfig.push("META_LOGIN_CONFIG_ID");
   }
+  try {
+    const direct = await env.DB.prepare("SELECT ig_user_id, username, account_type FROM instagram_accounts ORDER BY connected_at DESC LIMIT 1").first();
+    if (direct?.ig_user_id) response.assets.directInstagram = { id: String(direct.ig_user_id), name: String(direct.username || direct.ig_user_id).slice(0, 160), username: String(direct.username || "").slice(0, 160), accountType: String(direct.account_type || "").slice(0, 40), direct: true };
+  } catch { /* direct Instagram connection is optional */ }
   if (response.missingConfig.length) {
     if (response.featureFbLogin && response.missingConfig.length === 1 && response.missingConfig[0] === "META_SYSTEM_TOKEN" && record?.userToken && Array.isArray(record.pages)) {
       try {
@@ -39,6 +43,13 @@ export async function onRequestGet({ request, env }) {
         response.assets.adAccounts = (record.adAccounts || []).map(({ id, name, accountId }) => ({ id, name, accountId }));
       } catch (error) { response.health.error = safeMetaError(error); }
       return json(200, response);
+    }
+    if (response.assets.directInstagram) {
+      response.connection = {
+        connected: true, systemUser: false,
+        selected: { pageId: "", pageName: "", instagramId: response.assets.directInstagram.id,
+          instagramName: response.assets.directInstagram.username, adAccountId: "", adAccountName: "", adAccountNumber: "", adAccountCurrency: "" },
+      };
     }
     response.health.error = `Meta setup is incomplete: ${response.missingConfig.join(", ")}`;
     return json(200, response);
