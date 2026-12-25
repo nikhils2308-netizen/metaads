@@ -1,11 +1,17 @@
 import { getSession, isSameOrigin, json } from "../../../lib/verify.js";
 import { getLead, saveLead } from "../../../lib/leads.js";
 
+// Social and form lead ids contain ":", which the browser sends as %3A and Pages passes through undecoded.
+function leadId(params) {
+  const raw = String(params.id || "");
+  try { return decodeURIComponent(raw).slice(0, 160); } catch { return raw.slice(0, 160); }
+}
+
 export async function onRequestGet({ request, env, params }) {
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   try {
-    const lead = await getLead(env.DB, String(params.id || "").slice(0, 160));
+    const lead = await getLead(env.DB, leadId(params));
     return lead ? json(200, { lead }) : json(404, { error: "Lead not found" });
   } catch { return json(500, { error: "Could not load the lead" }); }
 }
@@ -16,7 +22,7 @@ export async function onRequestPut({ request, env, params }) {
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   let body;
   try { body = await request.json(); } catch { return json(400, { error: "Invalid request body" }); }
-  const id = String(params.id || "").slice(0, 160);
+  const id = leadId(params);
   if (!id) return json(400, { error: "Lead ID is required" });
   try {
     await saveLead(env.DB, id, { ...body, id });
@@ -30,7 +36,7 @@ export async function onRequestPatch({ request, env, params }) {
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   let body;
   try { body = await request.json(); } catch { return json(400, { error: "Invalid request body" }); }
-  const id = String(params.id || "").slice(0, 160);
+  const id = leadId(params);
   try {
     const current = await getLead(env.DB, id);
     if (!current) return json(404, { error: "Lead not found" });
@@ -58,7 +64,7 @@ export async function onRequestDelete({ request, env, params }) {
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   try {
-    const result = await env.DB.prepare("DELETE FROM leads WHERE id = ?").bind(String(params.id || "")).run();
+    const result = await env.DB.prepare("DELETE FROM leads WHERE id = ?").bind(leadId(params)).run();
     return result.meta?.changes ? json(200, { ok: true }) : json(404, { error: "Lead not found" });
   } catch { return json(500, { error: "Could not delete the lead" }); }
 }
