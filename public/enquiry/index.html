@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admission enquiry</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f5f5f7;color:#1d1d1f;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Tamil",sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 18px 60px}
+.top{display:flex;justify-content:flex-end}
+h1{font-size:34px;line-height:1.1;letter-spacing:-.03em;margin:14px 0 6px}
+.sub{color:#6e6e73;margin:0 0 20px}
+form,.done{background:#fff;border-radius:22px;padding:24px;display:grid;gap:16px}
+label{display:block;font-size:14px;color:#48484a}
+input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:6px;padding:12px 14px;font:inherit;color:#1d1d1f;background:#fff;border:1px solid #c7c7cc;border-radius:12px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #0071e355;border-color:#0071e3}
+.chk{display:flex;gap:10px;align-items:flex-start}.chk input{width:20px;height:20px;margin:1px 0 0;flex:none}
+button{font:inherit;border:0;border-radius:980px;padding:13px 22px;cursor:pointer}
+.go{background:#0071e3;color:#fff;font-weight:600}.go:disabled{opacity:.6}
+.lang{background:#e8e8ed;color:#1d1d1f;padding:7px 14px;font-size:14px}
+.err{color:#b3261e;margin:0;font-size:15px}.hp{position:absolute;left:-9999px}
+a{color:#0066cc}
+</style>
+</head>
+<body><main>
+<div class="top"><button type="button" class="lang" id="lang">தமிழ்</button></div>
+<h1 id="title" data-t="title">Admission enquiry</h1>
+<p class="sub" data-t="sub">Fill this in and a counsellor will contact you.</p>
+<form id="f" novalidate>
+  <label><span data-t="name">Student's name</span><input name="name" autocomplete="name" maxlength="160" required></label>
+  <label><span data-t="phone">Phone number (WhatsApp if possible)</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required></label>
+  <label id="courseBox"><span data-t="course">Course</span><select name="courseSel"></select><input name="courseText" hidden maxlength="200" aria-label="Course"></label>
+  <label><span data-t="cls">Class or year now</span><input name="classStage" maxlength="100"></label>
+  <label><span data-t="city">City or area</span><input name="city" autocomplete="address-level2" maxlength="160"></label>
+  <label><span data-t="msg">Your question (optional)</span><textarea name="message" rows="3" maxlength="1000"></textarea></label>
+  <label class="chk"><input type="checkbox" name="counselling"><span data-t="coun">I would like a counselling session</span></label>
+  <label class="chk"><input type="checkbox" name="consent"><span><span data-t="ok">I agree to be contacted by phone or WhatsApp about this enquiry.</span> <a href="/privacy" target="_blank" rel="noopener" data-t="priv">Privacy</a></span></label>
+  <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+  <p class="err" id="err" role="alert" hidden></p>
+  <button class="go" id="go" data-t="send">Send enquiry</button>
+</form>
+<div class="done" id="done" hidden role="status"><h2 style="margin:0" data-t="thanks">Thank you. We have your enquiry.</h2><p style="margin:0" data-t="thanks2">A counsellor will contact you soon.</p><button type="button" class="lang" id="again" data-t="again">Send another enquiry</button></div>
+</main>
+<script>
+const T={en:{title:'Admission enquiry',sub:'Fill this in and a counsellor will contact you.',name:"Student's name",phone:'Phone number (WhatsApp if possible)',course:'Course',cls:'Class or year now',city:'City or area',msg:'Your question (optional)',coun:'I would like a counselling session',ok:'I agree to be contacted by phone or WhatsApp about this enquiry.',priv:'Privacy',send:'Send enquiry',thanks:'Thank you. We have your enquiry.',thanks2:'A counsellor will contact you soon.',again:'Send another enquiry',pick:'Choose a course',other:'Other / not sure',eName:"Please enter the student's name.",ePhone:'Please enter a valid phone number.',eOk:'Please tick the box to agree to be contacted.',eNet:'Could not send. Check your connection and try again.'},
+ta:{title:'சேர்க்கை விசாரணை',sub:'இதை நிரப்புங்கள். எங்கள் ஆலோசகர் உங்களைத் தொடர்புகொள்வார்.',name:'மாணவரின் பெயர்',phone:'தொலைபேசி எண் (முடிந்தால் WhatsApp)',course:'பயிற்சி',cls:'தற்போதைய வகுப்பு அல்லது ஆண்டு',city:'ஊர் அல்லது பகுதி',msg:'உங்கள் கேள்வி (விருப்பம்)',coun:'எனக்கு ஆலோசனை அமர்வு வேண்டும்',ok:'இந்த விசாரணை பற்றி தொலைபேசி அல்லது WhatsApp மூலம் என்னைத் தொடர்புகொள்ள சம்மதிக்கிறேன்.',priv:'தனியுரிமை',send:'அனுப்பு',thanks:'நன்றி. உங்கள் விசாரணை கிடைத்தது.',thanks2:'ஆலோசகர் விரைவில் தொடர்புகொள்வார்.',again:'மற்றொரு விசாரணை அனுப்பு',pick:'பயிற்சியைத் தேர்ந்தெடுக்கவும்',other:'மற்றவை / உறுதியாகத் தெரியவில்லை',eName:'மாணவரின் பெயரை உள்ளிடவும்.',ePhone:'சரியான தொலைபேசி எண்ணை உள்ளிடவும்.',eOk:'தொடர்புகொள்ள சம்மதம் தெரிவிக்கவும்.',eNet:'அனுப்ப முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.'}};
+let lang='en',info={courses:[]};const $=s=>document.querySelector(s),f=$('#f');
+function paint(){const t=T[lang];document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);
+  $('#lang').textContent=lang==='en'?'தமிழ்':'English';if(info.name)$('#title').textContent=info.name;
+  const s=f.courseSel,has=info.courses.length>0,old=s.value;s.hidden=!has;f.courseText.hidden=has;
+  s.replaceChildren(new Option(t.pick,''),...info.courses.map(c=>new Option(c,c)),new Option(t.other,'Other'));s.value=old}
+$('#lang').onclick=()=>{lang=lang==='en'?'ta':'en';$('#err').hidden=true;paint()};
+$('#again').onclick=()=>{f.reset();$('#done').hidden=true;f.hidden=false;f.elements.name.focus()};
+f.onsubmit=async e=>{e.preventDefault();const t=T[lang],v=k=>f.elements[k].value.trim(),err=$('#err'),fail=(m,k)=>{err.textContent=m;err.hidden=false;if(k)f.elements[k].focus()};err.hidden=true;
+  const d=v('phone').replace(/\D/g,'');if(!v('name'))return fail(t.eName,'name');if(d.length<10||d.length>15)return fail(t.ePhone,'phone');if(!f.consent.checked)return fail(t.eOk,'consent');
+  $('#go').disabled=true;
+  try{const r=await fetch('/api/enquiry',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:v('name'),phone:v('phone'),course:info.courses.length?v('courseSel'):v('courseText'),classStage:v('classStage'),city:v('city'),message:v('message'),counselling:f.counselling.checked,consent:true,website:v('website'),lang,src:new URLSearchParams(location.search).get('src')||'web'})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)return fail(j.error||t.eNet);f.hidden=true;$('#done').hidden=false}
+  catch{fail(t.eNet)}finally{$('#go').disabled=false}};
+paint();fetch('/api/enquiry').then(r=>r.ok?r.json():null).then(j=>{if(j){info={...info,...j};paint()}}).catch(()=>{});
+</script></body></html>
