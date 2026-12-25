@@ -11,3 +11,9 @@ binding = "DB"
 database_name = "ai-admission-recovery"
 database_id = "99dbfa21-5972-41de-9041-841f22a20e39"
 migrations_dir = "migrations"
+
+# A separate, private space for a guest. Its sign-in emails are in the secret DB2_EMAILS.
+[[d1_databases]]
+binding = "DB2"
+database_name = "ai-admission-recovery-2"
+database_id = "d256dc67-128b-4247-8fc1-6469e4dc2898"
