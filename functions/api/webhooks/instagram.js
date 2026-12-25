@@ -1,5 +1,6 @@
 import { clean, json, safeEqual } from "./_shared.js";
 import { listInstagramAccounts, logInstagramActivity, upsertInstagramLead } from "../../../lib/instagram-connect.js";
+import { ensureInbox, getKeywords, looksLikeEnquiry, storeInboxItems } from "../../../lib/instagram-sync.js";
 
 const encoder = new TextEncoder();
 
@@ -38,7 +39,9 @@ async function ingestMessage(db, businessId, messageEvent) {
   const timestamp = Number(messageEvent.timestamp) || Date.now();
   const text = clean(message.text || (message.attachments?.length ? "[Attachment]" : ""), 10000);
   if (!text) return;
+  await storeInboxItems(db, businessId, [{ id: clean(message.mid, 300), kind: "dm", mediaId: "", conversationId: "", fromId: userId, username: "", text: text.slice(0, 5000), createdAt: timestamp, repliedAt: null }]);
   const { leadId } = await upsertInstagramLead(db, businessId, userId, { source: "Instagram", createdAt: timestamp });
+  await db.prepare("UPDATE ig_inbox SET lead_id = ? WHERE id = ?").bind(leadId, clean(message.mid, 300)).run();
   await insertInboundMessage(db, leadId, `instagram_login:${message.mid}`, text, timestamp);
 }
 
@@ -53,14 +56,17 @@ function deliveredFields(body) {
   return [...fields];
 }
 
-async function ingestComment(db, businessId, change) {
+async function ingestComment(db, businessId, change, keywords) {
   const value = change?.value || {};
   const commentId = clean(value.id, 300);
   const fromId = clean(value.from?.id, 160);
   const text = clean(value.text, 10000);
-  if (!commentId || !fromId || !text) return;
-  const timestamp = Date.now();
-  const { leadId } = await upsertInstagramLead(db, businessId, fromId, { source: "Instagram comment", createdAt: timestamp });
+  if (!commentId || !fromId || !text || fromId === businessId) return; // our own replies are not enquiries
+  const timestamp = Date.now(), username = clean(value.from?.username, 160);
+  await storeInboxItems(db, businessId, [{ id: commentId, kind: "comment", mediaId: clean(value.media?.id, 160), conversationId: "", fromId, username, text: text.slice(0, 5000), createdAt: timestamp, repliedAt: null }]);
+  if (!looksLikeEnquiry(text, keywords)) return;
+  const { leadId } = await upsertInstagramLead(db, businessId, fromId, { source: "Instagram comment", createdAt: timestamp, name: username || undefined });
+  await db.prepare("UPDATE ig_inbox SET lead_id = ? WHERE id = ?").bind(leadId, commentId).run();
   await insertInboundMessage(db, leadId, `instagram_login:comment:${commentId}`, text, timestamp);
 }
 
@@ -95,12 +101,14 @@ export async function onRequestPost({ request, env }) {
   const connectedIds = new Set((await listInstagramAccounts(env.DB)).map((row) => row.ig_user_id));
   if (!connectedIds.size) return json(200, { ok: true, ignored: true });
   try {
+    await ensureInbox(env.DB);
+    const keywords = await getKeywords(env.DB);
     for (const entry of body.entry) {
       const businessId = clean(entry.id, 160);
       if (!connectedIds.has(businessId)) continue;
       for (const event of Array.isArray(entry.messaging) ? entry.messaging : []) await ingestMessage(env.DB, businessId, event);
       for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
-        if (change.field === "comments") await ingestComment(env.DB, businessId, change);
+        if (change.field === "comments") await ingestComment(env.DB, businessId, change, keywords);
       }
     }
     return json(200, { ok: true });
