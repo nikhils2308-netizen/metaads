@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { getSession, isSameOrigin, json } from "../../../lib/verify.js";
 import { getSelectedMeta } from "../../../lib/meta-connect.js";
 import { clean } from "../webhooks/_shared.js";
@@ -5,6 +6,7 @@ import { clean } from "../webhooks/_shared.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
