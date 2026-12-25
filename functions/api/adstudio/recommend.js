@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { getSession, json } from "../../../lib/verify.js";
 import { getConnectedInstagram } from "../../../lib/instagram-connect.js";
 import { getInstagramMedia } from "../../../lib/instagram-media.js";
@@ -5,6 +6,7 @@ import { rankPosts } from "../../../lib/adstudio-recommend.js";
 import { requestedAccount } from "../instagram/_shared.js";
 
 export async function onRequestGet({ request, env }) {
+  env = await scoped(request, env);
   const user = await getSession(request, env);
   if (!user) return json(401, { error: "Sign in to continue" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
