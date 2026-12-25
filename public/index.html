@@ -159,6 +159,7 @@ label>input,label>select,label>textarea{margin-top:6px;color:var(--ink);font-wei
     <h1 id="inboxTitle">Leads</h1>
     <p>Every enquiry, scored and sorted. Reply to the hottest first.</p>
   </div>
+  <div class="acts" style="align-items:center" id="dashAcctRow" hidden><span class="small" style="margin-right:auto">Showing</span><select id="dashAcctSel" aria-label="Instagram account"></select></div>
   <div class="tiles" id="tiles"></div>
   <div class="tool">
     <div class="search"><input id="q" placeholder="Search name, phone or course" aria-label="Search leads"></div>
@@ -725,6 +726,7 @@ const SOURCES=['WhatsApp','Website chat','Instagram','Meta ad form','Google ad',
 const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false,metaActivityLoaded=false;
+let igDetailsFor=null;
 let igData=null,igLoading=false,igMedia=null,igInsights=null,igSub=null,igSubLoading=false;
 let igSyncData=null,igSyncLoading=false,igBestTimeData=null,igBestTimeLoading=false;
 let igInboxItems=null,igInboxLoadingFor=null;
@@ -734,7 +736,8 @@ function igAccounts(){return igData?.accounts||[]}
 function igQ(extra){const q=new URLSearchParams();if(igAccount)q.set('account',igAccount);for(const[k,v]of Object.entries(extra||{}))if(v)q.set(k,v);const t=q.toString();return t?'?'+t:''}
 function igAccountName(id){const a=igAccounts().find(x=>x.igUserId===id);return a?'@'+(a.username||a.igUserId):''}
 function setIgAccount(id){igAccount=id||'';try{localStorage.setItem('igAccount',igAccount)}catch{}igMedia=null;igInsights=null;igSub=null;igBestTimeData=null;adStudioData=null;
-  igData=null;if(view==='meta'||view==='analytics')rInstagram();if(view==='adstudio')rAdStudio()}
+  igDetailsFor=null;if(igData){const list=igAccounts();const next=list.find(a=>a.igUserId===igAccount)||[...list].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];if(next)igData={...igData,connection:next}}
+  if(view==='meta'||view==='analytics'){igData=null;rInstagram()}if(view==='adstudio')rAdStudio();if(view==='inbox')rInbox()}
 function igAccountOptions(){const list=igAccounts();const sel=igData?.connection?.igUserId||'';return list.map(a=>`<option value="${esc(a.igUserId)}"${a.igUserId===sel?' selected':''}>@${esc(a.username||a.igUserId)}</option>`).join('')}
 let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
 let adsData=null,adsLoading=false;
@@ -790,9 +793,9 @@ const T={
 const RULE_LABEL={nudge:'No counselling booked yet',remind:'Counselling reminder',decide:'Waiting for decision',fee:'Fee balance pending'};
 function fill(k,l){const t=(T[k][l.lang]||T[k].en);const due=(+l.fee?.total||0)-(+l.fee?.paid||0);
   return t.replace('{name}',l.name||'there').replace('{inst}',profile?.name||'our institute').replace('{course}',l.course||l.exam||'coaching').replace('{when}',fmtWhen(l.counselAt)).replace('{due}',inr(due))}
-function dueFollowups(){
+function dueFollowups(list){
   const out=[];const day=new Date().toDateString();
-  for(const l of leads){
+  for(const l of(list||leads)){
     if(!l.phone||l.stage==='lost'||l.stage==='paid')continue;
     let k=null;const quiet=now()-Math.max(l.lastIn||0,l.lastOut||0,l.createdAt||0);
     if((l.stage==='new'||l.stage==='qualified')&&quiet>20*HR)k='nudge';
@@ -834,12 +837,17 @@ function render(){
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
 function rInbox(){
   const mo=new Date();mo.setDate(1);mo.setHours(0,0,0,0);
-  const TL=[['hot','Hot right now','var(--hot)',leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length],['waiting','Waiting for reply','var(--yel)',leads.filter(waiting).length],['fu','Follow-ups due','var(--teal)',dueFollowups().length],['admitted','Admitted','var(--ok)',leads.filter(l=>['admitted','paid'].includes(l.stage)).length]];
+  const accts=igAccounts();
+  const dashSel=$('#dashAcctSel'),dashRow=$('#dashAcctRow');
+  dashRow.hidden=accts.length<2;
+  if(accts.length>1)dashSel.innerHTML=`<option value="">All accounts</option>`+accts.map(a=>`<option value="${esc(a.igUserId)}"${a.igUserId===igAccount?' selected':''}>@${esc(a.username||a.igUserId)}</option>`).join('');
+  const scoped=igAccount&&accts.length>1?leads.filter(l=>l.platformPageId===igAccount):leads;
+  const TL=[['hot','Hot right now','var(--hot)',scoped.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length],['waiting','Waiting for reply','var(--yel)',scoped.filter(waiting).length],['fu','Follow-ups due','var(--teal)',dueFollowups(scoped).length],['admitted','Admitted','var(--ok)',scoped.filter(l=>['admitted','paid'].includes(l.stage)).length]];
   $('#tiles').innerHTML=TL.map(([k,t,c,n])=>`<button class="tile ${filter===k?'on':''}" data-tile="${k}" style="--c:${c}"><b data-count="${n}">${n}</b><span>${t}</span></button>`).join('');
   const custom=filter.startsWith('stage:')?'Stage: '+SL[filter.slice(6)]:filter.startsWith('src:')?'Source: '+filter.slice(4):'';
   $('#filters').innerHTML=(custom?`<button class="chip custom" data-f="all">${esc(custom)} ✕</button>`:'')+FILTERS.map(([k,t])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${t}</button>`).join('');
   const q=$('#q').value.trim().toLowerCase();const today=new Date().toDateString();
-  let L=leads.filter(l=>{
+  let L=scoped.filter(l=>{
     if(filter==='all'&&l.stage==='lost')return false;
     if(filter==='hot'&&(l.stage==='lost'||temp(score(l))!=='hot'))return false;
     if(filter==='waiting'&&!waiting(l))return false;
@@ -850,9 +858,9 @@ function rInbox(){
     if(filter.startsWith('src:')&&(l.source||'Other')!==filter.slice(4))return false;
     return !q||[l.name,l.phone,l.course,l.exam,l.city].join(' ').toLowerCase().includes(q)});
   L.sort((a,b)=>(waiting(b)-waiting(a))||score(b)-score(a));
-  const open=leads.filter(l=>l.stage!=='lost'&&l.stage!=='paid').length;
-  const wn=leads.filter(waiting).length;
-  $('#inboxTitle').innerHTML=leads.length?`${open} open ${open===1?'enquiry':'enquiries'}.<br><span class="grad">${wn?wn+' waiting for a reply.':'Nobody waiting.'}</span>`:'Your admissions desk.';
+  const open=scoped.filter(l=>l.stage!=='lost'&&l.stage!=='paid').length;
+  const wn=scoped.filter(waiting).length;
+  $('#inboxTitle').innerHTML=scoped.length?`${open} open ${open===1?'enquiry':'enquiries'}.<br><span class="grad">${wn?wn+' waiting for a reply.':'Nobody waiting.'}</span>`:(igAccount?'No enquiries from this account yet.':'Your admissions desk.');
   $('#sampleNote').hidden=true;
   $('#leadList').innerHTML=L.length?L.map(l=>{const s=score(l),t=temp(s);return`<div class="row" data-id="${esc(l.id)}" tabindex="0">
     <span class="dot ${t}" title="${t}"></span>
@@ -1268,10 +1276,12 @@ function loadIgBestTime(force){
 }
 async function loadIgInsightsAndMedia(force){
   // Load independently so an insights failure never hides the post grid.
+  const forAccount=igAccount;
   const [media,insights]=await Promise.allSettled([
     window.admissionData.api('/api/instagram/media'+igQ({refresh:force?'1':''})),
     window.admissionData.api('/api/instagram/insights'+igQ({refresh:force?'1':''})),
   ]);
+  if(forAccount!==igAccount)return; // the user switched account while this was loading
   igMedia=media.status==='fulfilled'?media.value:null;
   igInsights=insights.status==='fulfilled'?insights.value:null;
   renderIgAnalytics();
@@ -1283,15 +1293,23 @@ async function loadIgInsightsAndMedia(force){
 function rInstagram(){
   if(!window.__authUser?.isAdmin)return;
   if(!igData&&!igLoading){
-    igLoading=true;$('#igStatus').textContent='Checking connection…';
+    igLoading=true;igDetailsFor=null;$('#igStatus').textContent='Checking connection…';
     window.admissionData.api('/api/instagram/status'+igQ()).then(data=>{
       igData=data;
       if(igAccount&&!(data.accounts||[]).some(a=>a.igUserId===igAccount)){igAccount='';try{localStorage.removeItem('igAccount')}catch{}}
       renderIgBody();renderIgAnalytics();
-      if(data.connection?.connected){loadIgSubStatus();loadIgSyncStatus();loadIgBestTime();return loadIgInsightsAndMedia(false)}
+      loadIgDetails();
     }).catch(error=>{$('#igError').textContent=error.message||'Could not load the Instagram connection'}).finally(()=>{igLoading=false});
   }
+  loadIgDetails();
   renderIgBody();renderIgAnalytics();
+}
+// Webhook, sync, best-time and insights load once per viewed account, even when igData was already fetched by another page.
+function loadIgDetails(){
+  const c=igData?.connection;
+  if(!c?.connected||igDetailsFor===c.igUserId)return;
+  igDetailsFor=c.igUserId;
+  loadIgSubStatus();loadIgSyncStatus();loadIgBestTime();loadIgInsightsAndMedia(false);
 }
 function analyticsValue(value){return Math.round(Number(value)||0).toLocaleString('en-IN')}
 function analyticsCell(value){return value==null||!Number.isFinite(Number(value))?'—':analyticsValue(value)}
@@ -1613,6 +1631,7 @@ async function disconnectIgAccount(id,button){
   catch(e){$('#igError').textContent=e.message||'Could not disconnect Instagram';button.disabled=false}
 }
 $('#igAccountSel').onchange=e=>setIgAccount(e.target.value);
+$('#dashAcctSel').onchange=e=>setIgAccount(e.target.value);
 $('#btnIgDisconnect').onclick=async()=>{
   const button=$('#btnIgDisconnect');button.disabled=true;$('#igError').textContent='';
   try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igInsights=null;igSub=null;rInstagram();toast('Instagram disconnected')}
