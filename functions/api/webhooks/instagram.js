@@ -1,3 +1,4 @@
+import { allSpaces } from "../../../lib/workspace.js";
 import { clean, json, safeEqual } from "./_shared.js";
 import { listInstagramAccounts, logInstagramActivity, upsertInstagramLead } from "../../../lib/instagram-connect.js";
 import { ensureInbox, getKeywords, looksLikeEnquiry, storeInboxItems } from "../../../lib/instagram-sync.js";
@@ -98,21 +99,26 @@ export async function onRequestPost({ request, env }) {
   if (!body) return json(400, { error: "Invalid Instagram webhook payload" });
   if (body.object !== "instagram" || !Array.isArray(body.entry)) return json(200, { ok: true, ignored: true });
   // Accept events for any connected Instagram account; ignore all others.
-  const connectedIds = new Set((await listInstagramAccounts(env.DB)).map((row) => row.ig_user_id));
-  if (!connectedIds.size) return json(200, { ok: true, ignored: true });
   try {
-    await ensureInbox(env.DB);
-    const keywords = await getKeywords(env.DB);
-    for (const entry of body.entry) {
-      const businessId = clean(entry.id, 160);
-      if (!connectedIds.has(businessId)) continue;
-      for (const event of Array.isArray(entry.messaging) ? entry.messaging : []) await ingestMessage(env.DB, businessId, event);
-      for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
-        if (change.field === "comments") await ingestComment(env.DB, businessId, change, keywords);
-      }
-    }
+    // Each space takes only the events of the accounts it has connected.
+    for (const { DB: db } of await allSpaces(env)) await ingest(db, body);
     return json(200, { ok: true });
   } catch (error) {
     return json(500, { error: `Could not process the Instagram webhook: ${String(error?.message || "unknown error").slice(0, 200)}` });
+  }
+}
+
+async function ingest(db, body) {
+  const connectedIds = new Set((await listInstagramAccounts(db)).map((row) => row.ig_user_id));
+  if (!body.entry.some((entry) => connectedIds.has(clean(entry.id, 160)))) return;
+  await ensureInbox(db);
+  const keywords = await getKeywords(db);
+  for (const entry of body.entry) {
+    const businessId = clean(entry.id, 160);
+    if (!connectedIds.has(businessId)) continue;
+    for (const event of Array.isArray(entry.messaging) ? entry.messaging : []) await ingestMessage(db, businessId, event);
+    for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
+      if (change.field === "comments") await ingestComment(db, businessId, change, keywords);
+    }
   }
 }
