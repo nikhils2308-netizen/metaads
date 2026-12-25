@@ -73,8 +73,8 @@ export async function subscribeInstagramWebhooks(env, igUserId, token) {
   return record;
 }
 
-// instagram_manage_insights is not granted by this app's Business Login
-// configuration; insights calls must fail soft rather than error the request.
+// An account can be connected without instagram_manage_insights;
+// insights calls must fail soft rather than error the request.
 export function isPermissionError(error) {
   const code = Number(error?.code);
   if ([10, 200, 294, 299, 3918, 10800].includes(code)) return true;

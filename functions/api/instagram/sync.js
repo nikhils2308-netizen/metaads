@@ -1,4 +1,5 @@
 import { getSession, isSameOrigin, json } from "../../../lib/verify.js";
+import { requestedAccount } from "./_shared.js";
 import { getSettings } from "../../../lib/leads.js";
 import { runInstagramSync } from "../../../lib/instagram-sync.js";
 
@@ -17,7 +18,7 @@ export async function onRequestPost({ request, env }) {
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   try {
-    const stats = await runInstagramSync(env, { actor: user });
+    const stats = await runInstagramSync(env, { actor: user, account: requestedAccount(request) });
     return json(200, stats);
   } catch (error) {
     return json(502, { error: error.message || "Instagram sync failed" });

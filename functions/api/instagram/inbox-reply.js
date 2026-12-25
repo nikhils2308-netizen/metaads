@@ -1,5 +1,6 @@
 import { getSession, isSameOrigin, json } from "../../../lib/verify.js";
 import { getConnectedInstagram, logInstagramActivity } from "../../../lib/instagram-connect.js";
+import { ensureInbox } from "../../../lib/instagram-sync.js";
 import { metaVersion, safeMetaError } from "./_shared.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,13 +15,23 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json(); } catch { return json(400, { error: "Invalid request body" }); }
   const leadId = clean(body?.leadId, 160);
   const text = clean(body?.text, 2000);
-  if (!leadId || !text) return json(400, { error: "Choose a lead and enter a message" });
+  const itemId = clean(body?.itemId, 300); // reply to one exact comment or DM
+  if ((!leadId && !itemId) || !text) return json(400, { error: "Choose a message and enter a reply" });
   try {
-    const lead = await env.DB.prepare("SELECT id, platform, platform_page_id FROM leads WHERE id = ? LIMIT 1").bind(leadId).first();
-    if (!lead) return json(404, { error: "Lead not found" });
-    if (lead.platform !== "instagram_login") return json(400, { error: "This lead does not have a connected Instagram conversation" });
-    const item = await env.DB.prepare("SELECT * FROM ig_inbox WHERE lead_id = ? ORDER BY created_at DESC LIMIT 1").bind(leadId).first();
-    if (!item) return json(404, { error: "No Instagram comment or message found for this lead yet" });
+    let item, lead;
+    if (itemId) {
+      await ensureInbox(env.DB);
+      item = await env.DB.prepare("SELECT * FROM ig_inbox WHERE id = ? LIMIT 1").bind(itemId).first();
+      if (!item?.ig_user_id) return json(404, { error: "That message was not found" });
+      if (item.kind === "dm") item = await env.DB.prepare("SELECT * FROM ig_inbox WHERE ig_user_id = ? AND from_id = ? AND kind = 'dm' ORDER BY created_at DESC LIMIT 1").bind(item.ig_user_id, item.from_id).first();
+      lead = { id: item.lead_id || "", platform: "instagram_login", platform_page_id: item.ig_user_id };
+    } else {
+      lead = await env.DB.prepare("SELECT id, platform, platform_page_id FROM leads WHERE id = ? LIMIT 1").bind(leadId).first();
+      if (!lead) return json(404, { error: "Lead not found" });
+      if (lead.platform !== "instagram_login") return json(400, { error: "This lead does not have a connected Instagram conversation" });
+      item = await env.DB.prepare("SELECT * FROM ig_inbox WHERE lead_id = ? ORDER BY created_at DESC LIMIT 1").bind(leadId).first();
+      if (!item) return json(404, { error: "No Instagram comment or message found for this lead yet" });
+    }
     // Reply from the account the student wrote to, never from another one.
     const connected = await getConnectedInstagram(env.DB, env, lead.platform_page_id || undefined);
     if (!connected) return json(503, { error: "Connect Instagram before sending replies" });
@@ -51,8 +62,10 @@ export async function onRequestPost({ request, env }) {
 
     const now = Date.now();
     await env.DB.batch([
-      env.DB.prepare("UPDATE ig_inbox SET replied_at = ? WHERE id = ?").bind(now, item.id),
-      env.DB.prepare("UPDATE leads SET last_out = ?, updated_at = ? WHERE id = ?").bind(now, now, leadId),
+      item.kind === "dm"
+        ? env.DB.prepare("UPDATE ig_inbox SET replied_at = ? WHERE from_id = ? AND kind = 'dm' AND replied_at IS NULL AND created_at <= ?").bind(now, item.from_id, now)
+        : env.DB.prepare("UPDATE ig_inbox SET replied_at = ? WHERE id = ?").bind(now, item.id),
+      env.DB.prepare("UPDATE leads SET last_out = ?, updated_at = ? WHERE id = ?").bind(now, now, lead.id),
     ]);
     await logInstagramActivity(env.DB, user, "instagram_inbox_reply", `${item.kind}:${item.id}`);
     return json(200, { ok: true, repliedAt: now, kind: item.kind });
