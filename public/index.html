@@ -50,6 +50,7 @@ nav.tabs .n[hidden]{display:none}
   <div class="brand"><span class="mark"></span><span id="instName">AI Admission Recovery</span></div>
   <nav class="tabs" id="tabs">
     <a href="#inbox" data-v="inbox">Leads<span class="n" id="nHot" hidden></span></a>
+    <a href="#instagram" data-v="instagram" id="navIg" hidden>Instagram<span class="n" id="nIg" hidden></span></a>
     <a href="#chat" data-v="chat">AI chat</a>
     <a href="#followups" data-v="followups">Follow-ups<span class="n" id="nFu" hidden></span></a>
     <a href="#pipeline" data-v="pipeline">Pipeline</a>
@@ -332,6 +333,45 @@ td.r,th.r{text-align:right;white-space:nowrap}
   <div class="card cap" id="teamCard" style="margin-top:16px" hidden><h3>Counsellor performance</h3><div class="scroll"><table id="byTeam"></table></div></div>
 </section>
 
+<style>
+.iga{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:26px}
+.iga button{display:block;text-align:left;background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--sh);min-height:0;color:var(--ink)}
+.iga button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--blue),var(--sh)}
+.iga .hd{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.iga .pic{width:44px;height:44px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:700;overflow:hidden;flex:none}
+.iga .pic img{width:100%;height:100%;object-fit:cover}
+.iga .hd b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iga .st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px;color:var(--mute)}
+.iga .st b{display:block;font-size:17px;color:var(--ink)}
+.igk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,45%),1fr));gap:12px;margin:14px 0 20px}
+.igk>div{background:var(--card2);border-radius:18px;padding:16px}
+.igk b{display:block;font-size:26px;letter-spacing:-.03em;line-height:1.15}
+.igk span{font-size:13px;color:var(--mute);display:block}
+.igbars{display:flex;align-items:flex-end;gap:4px;height:150px;border-bottom:1px solid var(--line)}
+.igbars i{flex:1;display:block;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
+.igbars i.na{background:var(--soft)}
+.igbars i:hover{opacity:.75}
+.iglab{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+.igm{border-top:1px solid light-dark(rgba(0,0,0,.08),rgba(255,255,255,.1));padding:16px 0}
+.igm p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.igm mark{background:light-dark(#ffe58a,#7a5b00);color:inherit;border-radius:4px;padding:0 2px}
+.igm textarea{width:100%;margin-bottom:8px}
+</style>
+<section class="view" id="v-instagram" hidden>
+  <div class="hero"><div class="eyebrow b">Instagram</div><h1>Every account.<br>One place.</h1><p>Pick an account to see its numbers, comments and messages.</p>
+    <div class="acts"><button class="pri" id="igpSync">Check now</button><button id="igpConnect">+ Connect account</button><span class="small" id="igpStatus" role="status"></span></div></div>
+  <div id="igpAccounts" class="iga"></div>
+  <div id="igpBody" hidden>
+    <div class="card sect"><div class="acts" style="align-items:center"><h3 id="igpName" style="margin-right:auto"></h3><div class="chips" id="igpDays" style="margin:0"><button class="chip" data-d="7">7 days</button><button class="chip" data-d="14">14 days</button><button class="chip" data-d="28">28 days</button></div></div>
+      <p class="small" id="igpNote" role="status" hidden></p><div class="igk" id="igpKpis"></div>
+      <h3 style="font-size:17px;margin-bottom:12px">Views each day</h3><div class="igbars" id="igpBars" role="img"></div><div class="iglab" id="igpLab"></div></div>
+    <div class="card sect"><div class="chips" id="igpTabs" style="margin:0 0 14px"><button class="chip" data-t="comment">Comments</button><button class="chip" data-t="dm">Messages (DM)</button><button class="chip" data-t="posts">Posts</button></div>
+      <div id="igpTools"><div class="chips" id="igpWords" style="margin:0 0 12px;flex-wrap:wrap"></div>
+        <div class="acts" style="align-items:center"><input id="igpQ" placeholder="Search text or username" aria-label="Search" style="flex:1 1 200px;width:auto"><label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="igpWait" style="width:18px;height:18px;min-height:0;margin:0">Not replied</label><button id="igpWordsEdit">Edit words</button><button id="igpCsv">Download CSV</button></div></div>
+      <p class="small" id="igpErr" role="status" hidden></p><div id="igpList" style="margin-top:8px"></div><div class="acts" style="justify-content:center"><button id="igpMore" hidden>Show older</button></div></div>
+  </div>
+</section>
+
 <section class="view" id="v-analytics" hidden>
   <div class="hero">
     <div class="eyebrow b">Meta performance</div>
@@ -599,8 +639,8 @@ td.r,th.r{text-align:right;white-space:nowrap}
    document.head.append(script);setTimeout(()=>no(new Error('Google sign-in timed out')),9000);
  });
  async function enter(user,isAdmin=false){
-   window.__authUser={...user,isAdmin:!!isAdmin};$('navMeta').hidden=!isAdmin;$('authGate').hidden=true;$('conn').textContent='Live';$('conn').classList.add('live');
-   if(location.hash==='#meta'){if(isAdmin)window.dispatchEvent(new Event('hashchange'));else location.hash='#inbox'}
+   window.__authUser={...user,isAdmin:!!isAdmin};$('navMeta').hidden=!isAdmin;$('navIg').hidden=!isAdmin;$('authGate').hidden=true;$('conn').textContent='Live';$('conn').classList.add('live');
+   if(location.hash==='#meta'||location.hash==='#instagram'){if(isAdmin)window.dispatchEvent(new Event('hashchange'));else location.hash='#inbox'}
    addAccountMenu(window.__authUser);resolveAuth(window.__authUser);
  }
  function addAccountMenu(user){
@@ -941,12 +981,12 @@ function animate(el){if(calm||!el)return;el.classList.remove('anim');void el.off
 function countUp(root){if(calm)return;root.querySelectorAll('[data-count]').forEach(el=>{const end=+el.dataset.count,fmt=el.dataset.fmt||'',t0=performance.now(),d=700;
   const step=t=>{const k=Math.min(1,(t-t0)/d),v=end*(1-Math.pow(1-k,3));el.textContent=fmt==='inr'?inr(v):fmt==='pct'?Math.round(v)+'%':Math.round(v);if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
 let pendingAnim=true;
-function show(v){if(v==='meta'&&window.__authUser&&!window.__authUser.isAdmin)v='inbox';view=v;pendingAnim=true;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));render()}
+function show(v){if((v==='meta'||v==='instagram')&&window.__authUser&&!window.__authUser.isAdmin)v='inbox';view=v;pendingAnim=true;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));render()}
 function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length+dueCalls().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},ads:rAds,adstudio:rAdStudio,setup:rQr,chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
+  ({inbox:rInbox,instagram:rIgPage,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},ads:rAds,adstudio:rAdStudio,setup:rQr,chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -1437,6 +1477,83 @@ function loadIgDetails(){
   igDetailsFor=c.igUserId;
   loadIgSubStatus();loadIgSyncStatus();loadIgBestTime();loadIgInsightsAndMedia(false);
 }
+/* ---------- Instagram page: numbers, comments and DMs per account ---------- */
+const ig={sel:(()=>{try{return localStorage.getItem('igSel')||''}catch{return''}})(),days:7,tab:'comment',word:'',q:'',wait:false,ov:{},busy:{},feed:null,posts:null,gen:0,open:'',starting:false};
+const igApi=(path,options)=>window.admissionData.api('/api/instagram/'+path,options);
+const igCur=()=>{const L=igAccounts();return(L.find(a=>a.igUserId===ig.sel)||L[0])?.igUserId||''};
+const igNum=v=>v==null?'—':Number(v).toLocaleString('en-IN');
+function rIgPage(){
+  if(!window.__authUser?.isAdmin)return;
+  if(!igData){
+    if(ig.starting)return;ig.starting=true;$('#igpStatus').textContent='Loading accounts…';
+    igApi('status').then(d=>{if(!igData)igData=d;$('#igpStatus').textContent='';rIgPage()}).catch(e=>{$('#igpStatus').textContent=e.message||'Could not load the accounts'}).finally(()=>{ig.starting=false});return}
+  rIgCards();const id=igCur();$('#igpBody').hidden=!id;if(!id)return;
+  igAccounts().forEach(a=>loadIgOv(a.igUserId,7));loadIgOv(id,ig.days);
+  rIgNumbers();if(!ig.feed&&ig.tab!=='posts')loadIgFeed();else if(ig.tab==='posts'&&!ig.posts)loadIgPosts();else rIgList();
+}
+function rIgCards(){
+  const L=igAccounts(),id=igCur();
+  $('#igpAccounts').innerHTML=L.map(a=>{const o=ig.ov[a.igUserId+':7'],n=a.username||a.igUserId;return`<button data-ig="${esc(a.igUserId)}" aria-pressed="${a.igUserId===id}"><div class="hd"><span class="pic">${o?.picture?`<img src="${esc(o.picture)}" alt="" referrerpolicy="no-referrer">`:esc(n[0].toUpperCase())}</span><div><b>@${esc(n)}</b><span class="small">${o?.error?'Could not load':o?igNum(o.followers)+' followers':'Loading…'}</span></div></div>
+    <div class="st"><div><b>${igNum(o?.totals?.views)}</b>Views</div><div><b>${igNum(o?.totals?.reach)}</b>Reach</div><div><b>${igNum(o?.inbox?.comments)}</b>Comments</div><div><b>${igNum(o?.inbox?.dms)}</b>DMs</div></div><span class="small" style="display:block;margin-top:8px">Last 7 days</span></button>`}).join('')||'<div class="card empty">No Instagram account is connected yet. Use “+ Connect account”.</div>';
+  const w=L.reduce((n,a)=>n+(ig.ov[a.igUserId+':7']?.inbox?.waiting||0),0);$('#nIg').hidden=!w;$('#nIg').textContent=w;
+}
+function loadIgOv(id,days,force){
+  const k=id+':'+days,o=ig.ov[k];if(ig.busy[k]||(!force&&o&&now()-o.loadedAt<6e5))return;ig.busy[k]=true;
+  igApi(`overview?account=${id}&days=${days}${force?'&refresh=1':''}`).then(d=>{ig.ov[k]={...d,loadedAt:now()}}).catch(e=>{ig.ov[k]={error:e.message||'Could not load the numbers',loadedAt:now()-54e4}}).finally(()=>{ig.busy[k]=false;if(view==='instagram'){rIgCards();rIgNumbers()}});
+}
+function rIgNumbers(){
+  const id=igCur(),o=ig.ov[id+':'+ig.days],a=igAccounts().find(x=>x.igUserId===id);if(!a)return;
+  $('#igpName').textContent='@'+(a.username||a.igUserId);$$('#igpDays [data-d]').forEach(b=>{b.classList.toggle('on',+b.dataset.d===ig.days);b.setAttribute('aria-pressed',+b.dataset.d===ig.days)});
+  const note=o?.error||o?.note||'';$('#igpNote').hidden=!note;$('#igpNote').textContent=note;
+  const K=[['views','Views'],['reach','Accounts reached'],['total_interactions','Interactions'],['likes','Likes'],['comments','Comments'],['shares','Shares'],['saves','Saves'],['profile_views','Profile visits'],['website_clicks','Link taps']];
+  const ch=k=>{const c=o?.totals?.[k],p=o?.previous?.[k];if(c==null||p==null)return'';if(!p)return c?'none in the period before':'same as before';const d=Math.round((c-p)/p*100);return(d>0?'▲ ':d<0?'▼ ':'')+Math.abs(d)+'% vs previous '+ig.days+' days'};
+  $('#igpKpis').innerHTML=`<div><span>Followers</span><b>${igNum(o?.followers)}</b></div>`+K.map(([k,t])=>`<div><span>${t}</span><b>${o?igNum(o.totals?.[k]):'…'}</b><span>${ch(k)}</span></div>`).join('');
+  const S=o?.series||[],max=Math.max(1,...S.map(d=>d.views||0)),day=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  $('#igpBars').innerHTML=S.map(d=>`<i class="${d.views==null?'na':''}" style="height:${d.views==null?2:Math.max(1.5,d.views/max*100)}%" title="${day(d.date)}: ${d.views==null?'not available yet':igNum(d.views)+' views, '+igNum(d.reach)+' reached'}"></i>`).join('');
+  $('#igpBars').setAttribute('aria-label',S.map(d=>day(d.date)+' '+igNum(d.views)).join(', ')||'No daily views yet');
+  $('#igpLab').innerHTML=S.length?`<span>${day(S[0].date)}</span><span>Highest day: ${igNum(S.some(d=>d.views!=null)?Math.max(...S.map(d=>d.views||0)):null)}</span><span>${day(S.at(-1).date)}</span>`:'';
+}
+const igFeedUrl=before=>'feed?'+new URLSearchParams({account:igCur(),kind:ig.tab,word:ig.word,q:ig.q,waiting:ig.wait?'1':'',before:before||''});
+const igDraft=()=>!!$$('#igpList textarea').find(t=>t.value.trim());
+function loadIgFeed(older){
+  const gen=older?ig.gen:++ig.gen;$('#igpErr').hidden=true;
+  return igApi(igFeedUrl(older?ig.feed.nextBefore:'')).then(d=>{if(gen!==ig.gen)return;ig.feed=older?{...d,items:ig.feed.items.concat(d.items)}:d;rIgList()}).catch(e=>{if(gen!==ig.gen)return;$('#igpErr').hidden=false;$('#igpErr').textContent=e.message||'Could not load messages'});
+}
+function loadIgPosts(){const id=igCur();igApi('media?account='+id).then(d=>{if(id===igCur()){ig.posts=d.items||[];rIgList()}}).catch(e=>{$('#igpErr').hidden=false;$('#igpErr').textContent=e.message||'Could not load posts'})}
+function igMark(text){
+  const words=[ig.word,ig.q,...(ig.feed?.keywords||[]).map(k=>k.word)].filter(Boolean).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  if(!words.length)return esc(text);return String(text).split(new RegExp('('+words.join('|')+')','gi')).map((x,i)=>i%2?`<mark>${esc(x)}</mark>`:esc(x)).join('');
+}
+function rIgList(){
+  $$('#igpTabs [data-t]').forEach(b=>{b.classList.toggle('on',b.dataset.t===ig.tab);b.setAttribute('aria-pressed',b.dataset.t===ig.tab)});
+  $('#igpTools').hidden=ig.tab==='posts';
+  if(ig.tab==='posts'){
+    $('#igpMore').hidden=true;const P=ig.posts;if(!P){$('#igpList').innerHTML='<p class="muted">Loading posts…</p>';return}
+    $('#igpList').innerHTML=P.length?`<div class="ig-grid">${P.map(p=>{const i=p.insights||{};return`<div class="ig-card">${p.thumbnail_url?`<img src="${esc(p.thumbnail_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px">`:''}<div class="ig-type">${esc(p.media_type||'Post')}${p.timestamp?' · '+new Date(p.timestamp).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):''}</div><div class="ig-cap">${p.permalink?`<a href="${esc(p.permalink)}" target="_blank" rel="noopener noreferrer">${esc((p.caption||'Instagram post').slice(0,140))}</a>`:esc((p.caption||'Instagram post').slice(0,140))}</div><div class="ig-stats">${[['views','Views'],['reach','Reach'],['likes','Likes'],['comments','Comments'],['shares','Shares'],['saved','Saves']].map(([k,t])=>`<div><b>${igNum(i[k])}</b>${t}</div>`).join('')}</div></div>`}).join('')}</div>`:'<div class="empty">This account has no posts yet.</div>';return}
+  const f=ig.feed;if(!f){$('#igpList').innerHTML='<p class="muted">Loading…</p>';$('#igpMore').hidden=true;return}
+  if(igDraft())return; // keep a reply that is being written
+  $('#igpWords').innerHTML=[['','All',f.total],...f.keywords.map(k=>[k.word,k.word.toUpperCase(),k.count])].map(([w,t,n])=>`<button class="chip ${ig.word===w?'on':''}" aria-pressed="${ig.word===w}" data-w="${esc(w)}">${esc(t)} (${n})</button>`).join('');
+  $('#igpMore').hidden=!f.nextBefore;
+  $('#igpList').innerHTML=f.items.map(m=>{const old=m.kind==='dm'&&now()-m.at>=24*HR;return`<div class="igm" data-id="${esc(m.id)}"><div class="acts" style="align-items:center;gap:8px"><b>@${esc(m.username||'Instagram user')}</b><span class="small">${esc(fmtWhen(m.at))}</span>${m.repliedAt?'<span class="pill">Replied</span>':'<span class="pill warn">Not replied</span>'}</div>
+    <p>${igMark(m.text)}</p>${m.permalink?`<p class="small">On: <a href="${esc(m.permalink)}" target="_blank" rel="noopener noreferrer">${esc(m.caption||'Open the post')}</a></p>`:''}
+    ${ig.open===m.id?`<textarea rows="2" maxlength="${m.kind==='dm'?1000:2000}" aria-label="Reply" placeholder="${m.kind==='dm'?'Private message':'Public reply under the comment'}"></textarea><div class="acts"><button class="pri" data-a="send">Send</button><button class="ghost" data-a="cancel">Cancel</button></div>`:
+    `<div class="acts">${old?'<span class="small">More than 24 hours old. Reply in the Instagram app.</span>':`<button data-a="reply">Reply</button>`}${m.leadId?`<button class="ghost" data-a="open">Open lead</button>`:m.canLead?`<button class="ghost" data-a="lead">Add to leads</button>`:''}</div>`}</div>`}).join('')||`<div class="empty">${f.total?'Nothing matches this filter.':ig.tab==='dm'?'No messages yet. In the Instagram app, turn on Allow access to messages for this account.':'No comments yet.'}</div>`;
+}
+async function igOpenLead(id){
+  if(!leads.some(l=>l.id===id)){try{const d=await window.admissionData.api('/api/leads/'+encodeURIComponent(id));leads.push(d.lead)}catch(e){toast(e.message||'Could not open the lead');return}}
+  openLead(id);
+}
+let igSyncing=false;
+async function syncIgAccounts(show){
+  if(igSyncing)return;igSyncing=true;
+  const L=igAccounts();let last=null,failed='';
+  try{for(const a of(L.length?L:[null])){if(show&&a)$('#igpStatus').textContent='Checking @'+(a.username||a.igUserId)+'…';try{last=await igApi('sync'+(a?'?account='+a.igUserId:''),{method:'POST',body:'{}'})}catch(e){failed=e.message||'Could not check Instagram'}}}
+  finally{igSyncing=false}
+  if(last){igSyncData=last;const errs=last.errors||[];$('#igpStatus').textContent=failed||(errs.length?errs[0].replace(/conversations: .*disabled access.*/i,'messages are off. Turn on Allow access to messages in the Instagram app.'):'Checked '+new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}));}
+  else if(failed&&show)$('#igpStatus').textContent=failed;
+  if(show)L.forEach(a=>loadIgOv(a.igUserId,ig.days,true));
+  if(view==='instagram'&&ig.tab!=='posts'&&!igDraft()&&!ig.open&&!(ig.feed?.items.length>50))loadIgFeed();
+}
 function analyticsValue(value){return Math.round(Number(value)||0).toLocaleString('en-IN')}
 function analyticsCell(value){return value==null||!Number.isFinite(Number(value))?'—':analyticsValue(value)}
 // Recent posts: Instagram Login rows take the latest /api/instagram/media insights, which may be newer than the loaded snapshot.
@@ -1648,7 +1765,7 @@ function rAdStudio(){
 }
 
 /* ---------- wiring ---------- */
-const VIEWS=['inbox','chat','followups','pipeline','reports','analytics','ads','adstudio','setup','meta'];
+const VIEWS=['inbox','instagram','chat','followups','pipeline','reports','analytics','ads','adstudio','setup','meta'];
 const route=()=>{const h=location.hash.slice(1);show(VIEWS.includes(h)?h:'inbox')};
 window.addEventListener('hashchange',route);
 $('#tiles').onclick=e=>{const b=e.target.closest('[data-tile]');if(!b)return;const k=b.dataset.tile;if(k==='fu'){location.hash='#followups';return}filter=filter===k?'all':k;rInbox()};
@@ -1674,6 +1791,31 @@ $('#scrim').onclick=()=>{hideModal();closeLead()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideModal();closeLead()}
   if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();location.hash='#inbox';setTimeout(()=>$('#q').focus(),0)}});
 $('#period').onchange=rReports;
+const igReset=()=>{ig.gen++;ig.feed=null;ig.open='';$('#igpList').innerHTML='';$('#igpErr').hidden=true};
+$('#igpAccounts').onclick=e=>{const b=e.target.closest('[data-ig]');if(!b)return;ig.sel=b.dataset.ig;try{localStorage.setItem('igSel',ig.sel)}catch{}ig.posts=null;ig.word='';igReset();rIgPage()};
+$('#igpDays').onclick=e=>{const b=e.target.closest('[data-d]');if(b){ig.days=+b.dataset.d;rIgPage()}};
+$('#igpTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){ig.tab=b.dataset.t;igReset();rIgPage()}};
+$('#igpWords').onclick=e=>{const b=e.target.closest('[data-w]');if(b){ig.word=b.dataset.w;ig.open='';$('#igpList').innerHTML='';loadIgFeed()}};
+let igTimer;$('#igpQ').oninput=e=>{clearTimeout(igTimer);igTimer=setTimeout(()=>{ig.q=e.target.value.trim();ig.open='';$('#igpList').innerHTML='';loadIgFeed()},300)};
+$('#igpWait').onchange=e=>{ig.wait=e.target.checked;ig.open='';$('#igpList').innerHTML='';loadIgFeed()};
+$('#igpMore').onclick=()=>loadIgFeed(true);
+$('#igpSync').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await syncIgAccounts(true)}finally{b.disabled=false}};
+$('#igpConnect').onclick=()=>$('#btnIgConnect').click();
+$('#igpWordsEdit').onclick=()=>{ask('<label>Words to track, separated by commas<input id="igWordsIn"></label>','Save',async()=>{const words=window.__igWords.split(',');try{await igApi('feed',{method:'POST',body:JSON.stringify({keywords:words})});ig.word='';toast('Words saved');loadIgFeed()}catch(e){toast(e.message||'Could not save')}});
+  const i=$('#igWordsIn');i.value=(ig.feed?.keywords||[]).map(k=>k.word).join(', ');window.__igWords=i.value;i.oninput=()=>window.__igWords=i.value;i.focus()};
+$('#igpCsv').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const rows=[];let before='';do{const d=await igApi(igFeedUrl(before));rows.push(...d.items);before=d.nextBefore}while(before&&rows.length<5000);
+  const q=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};const a=igAccounts().find(x=>x.igUserId===igCur());
+  const csv=[['Date','Type','Username','Text','Replied','Post'],...rows.map(m=>[new Date(m.at).toLocaleString('en-IN'),m.kind==='dm'?'DM':'Comment',m.username,m.text,m.repliedAt?'Yes':'No',m.permalink])].map(x=>x.map(q).join(',')).join('\n');
+  const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));l.download=`${a?.username||'instagram'}-${ig.tab==='dm'?'messages':'comments'}.csv`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000)}catch(x){toast(x.message||'Could not download')}finally{b.disabled=false}};
+$('#igpList').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const box=b.closest('.igm'),m=ig.feed?.items.find(x=>x.id===box.dataset.id);if(!m)return;const act=b.dataset.a;
+  if(act==='reply'||act==='cancel'){$$('#igpList textarea').forEach(t=>t.value='');ig.open=act==='reply'?m.id:'';rIgList();$('#igpList textarea')?.focus();return}
+  if(act==='open')return igOpenLead(m.leadId);
+  b.disabled=true;
+  try{
+    if(act==='lead'){const d=await igApi('feed',{method:'POST',body:JSON.stringify({leadFor:m.id})});m.leadId=d.leadId;toast('Added to leads');await window.admissionData.refreshLeads();rIgList();return}
+    const t=box.querySelector('textarea'),text=t.value.trim();if(!text){b.disabled=false;return}
+    b.textContent='Sending…';await igApi('inbox-reply',{method:'POST',body:JSON.stringify({itemId:m.id,text})});t.value='';ig.open='';m.repliedAt=now();toast('Reply sent');rIgList();loadIgFeed();
+  }catch(x){toast(x.message||'That did not work');b.disabled=false;if(act==='send')b.textContent='Send'}};
 $('#counSel').onchange=e=>{counFilter=e.target.value;e.target.blur();rInbox()};
 $('#btnAssign').onclick=autoAssign;$('#btnDup').onclick=showDups;$('#qrSrc').onchange=rQr;
 $('#btnQrCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#qrLink').value);toast('Link copied')}catch{$('#qrLink').select();toast('Press Ctrl+C to copy')}};
@@ -1820,9 +1962,8 @@ route();
     leads=s.docs.map(d=>({id:d.id,...d.data()}));render();if(cur){db.collection('leads').doc(cur).get().then(detail=>{if(detail.exists&&cur===detail.id){const i=leads.findIndex(l=>l.id===cur);if(i>=0)leads[i]={...leads[i],...detail.data()};rDrawer()}}).catch(()=>{})}},e=>{clearTimeout(timer);$('#conn').textContent='Database error: '+e.message});
   setInterval(()=>{if(!busy&&$('#drawer').hidden)render()},60000);
   if(window.__authUser?.isAdmin)window.admissionData.api('/api/instagram/status'+igQ()).then(data=>{if(!igData){igData=data;render()}}).catch(()=>{});
-  const syncInstagramInbox=()=>{window.admissionData.api('/api/instagram/sync',{method:'POST',body:'{}'}).catch(()=>{})};
-  syncInstagramInbox();
-  setInterval(syncInstagramInbox,3*60*1000);
+  setTimeout(()=>syncIgAccounts(),4000);
+  setInterval(()=>{if(!document.hidden)syncIgAccounts()},60*1000);
 })();
 }
 </script>
