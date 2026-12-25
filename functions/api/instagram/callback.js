@@ -1,3 +1,4 @@
+import { spaceForEmail } from "../../../lib/workspace.js";
 import { isEmailAllowed } from "../../../lib/verify.js";
 import { instagramText as clean, logInstagramActivity, upsertInstagramAccount, verifyInstagramState } from "../../../lib/instagram-connect.js";
 import { findAdAccounts } from "../../../lib/meta-ad-accounts.js";
@@ -19,6 +20,7 @@ export async function onRequestGet({ request, env }) {
   const code = String(url.searchParams.get("code") || "");
   const state = await verifyInstagramState(env, url.searchParams.get("state") || "");
   if (!state) return redirect(origin, { ig: "error", message: "Instagram sign-in link expired or was invalid. Try again." });
+  env = await spaceForEmail(env, state.email);
   if (!isEmailAllowed(state.email, env.ADMIN_EMAILS) || !isEmailAllowed(state.email, env.ALLOWED_EMAILS)) {
     return redirect(origin, { ig: "error", message: "Admin access is required to connect Instagram." });
   }

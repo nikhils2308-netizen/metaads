@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { getSession, isSameOrigin, json } from "../../../lib/verify.js";
 import { getConnectedInstagram, logInstagramActivity } from "../../../lib/instagram-connect.js";
 import { ensureInbox } from "../../../lib/instagram-sync.js";
@@ -7,6 +8,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const clean = (value, limit = 2000) => String(value ?? "").replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, limit);
 
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   const user = await getSession(request, env);
   if (!user) return json(401, { error: "Sign in to continue" });
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });

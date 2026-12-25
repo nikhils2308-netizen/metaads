@@ -1,4 +1,5 @@
 // Comments and DMs of one Instagram account, searchable, with a count for every tracked word.
+import { scoped } from "../../../lib/workspace.js";
 import { isSameOrigin } from "../../../lib/verify.js";
 import { requireAdmin } from "../../../lib/instagram-connect.js";
 import { saveSettings } from "../../../lib/leads.js";
@@ -9,6 +10,7 @@ const PAGE = 50;
 const like = (word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`;
 
 export async function onRequestGet({ request, env }) {
+  env = await scoped(request, env);
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
@@ -48,6 +50,7 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });

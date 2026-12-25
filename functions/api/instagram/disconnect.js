@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { isSameOrigin } from "../../../lib/verify.js";
 import { decryptInstagramToken, deleteInstagramAccount, getConnectedInstagram, listInstagramAccounts, logInstagramActivity, requireAdmin } from "../../../lib/instagram-connect.js";
 import { igRequest, json, metaVersion } from "./_shared.js";
@@ -6,6 +7,7 @@ import { igRequest, json, metaVersion } from "./_shared.js";
 // it, the default account). The Meta permission is revoked only when no other
 // connected account still uses the same token, so siblings keep working.
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });

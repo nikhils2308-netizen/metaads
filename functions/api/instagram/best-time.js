@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { getSession, json } from "../../../lib/verify.js";
 import { getConnectedInstagram } from "../../../lib/instagram-connect.js";
 import { getSettings, saveSettings } from "../../../lib/leads.js";
@@ -19,6 +20,7 @@ async function latestPosts(db, igUserId) {
 }
 
 export async function onRequestGet({ request, env }) {
+  env = await scoped(request, env);
   const user = await getSession(request, env);
   if (!user) return json(401, { error: "Sign in to continue" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });

@@ -1,8 +1,10 @@
+import { scoped } from "../../../lib/workspace.js";
 import { isSameOrigin } from "../../../lib/verify.js";
 import { getConnectedInstagram, logInstagramActivity, requireAdmin } from "../../../lib/instagram-connect.js";
 import { igRequest, json, metaVersion, requestedAccount, safeMetaError, subscribeInstagramWebhooks } from "./_shared.js";
 
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
@@ -24,6 +26,7 @@ export async function onRequestPost({ request, env }) {
 }
 
 export async function onRequestGet({ request, env }) {
+  env = await scoped(request, env);
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
