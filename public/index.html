@@ -19,6 +19,7 @@
  --sh:0 2px 12px rgba(0,0,0,.04),0 12px 40px rgba(0,0,0,.06);--shh:0 4px 16px rgba(0,0,0,.06),0 24px 60px rgba(0,0,0,.12);--ease:cubic-bezier(.25,.1,.25,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.47 -apple-system,BlinkMacSystemFont,"Inter","Noto Sans Tamil","Segoe UI",system-ui,sans-serif;letter-spacing:-.022em;-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.03em;line-height:1.07;text-wrap:balance}
 button,input,select,textarea{font:inherit;font-size:16px;color:inherit;letter-spacing:-.01em}
@@ -166,6 +167,8 @@ label>input,label>select,label>textarea{margin-top:6px;color:var(--ink);font-wei
     <button id="btnAdd" class="pri">Add lead</button>
     <button id="btnImport">Import</button>
   </div>
+  <div class="acts" style="align-items:center;margin-bottom:12px" id="teamRow" hidden><label class="small" style="display:flex;align-items:center;gap:10px">Counsellor<select id="counSel" style="width:auto;margin:0"></select></label><button id="btnAssign" hidden></button></div>
+  <div class="card" id="dupBar" style="padding:14px 20px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" hidden><span id="dupText" style="margin-right:auto"></span><button id="btnDup">Review</button></div>
   <div class="chips" id="filters"></div>
   <div class="card list" id="leadList"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
   <div class="acts" style="justify-content:center;margin-top:16px"><button id="btnMore" hidden>Load older leads</button></div>
@@ -246,7 +249,11 @@ a.btn:hover{filter:brightness(1.07)}
     <h1>The right nudge.<br>At the right time.</h1>
     <p>Drafted from each lead's stage and last contact. Edit, approve, and WhatsApp opens with the message ready.</p>
   </div>
+  <div id="callWrap" hidden><h2 style="font-size:24px;margin:0 0 12px">Calls to make</h2><div class="card" id="callList" style="margin-bottom:30px"></div></div>
+  <h2 style="font-size:24px;margin:0 0 12px">Messages to send</h2>
   <div class="card" id="fuList"></div>
+  <h2 style="font-size:24px;margin:30px 0 4px">Win back</h2><p class="small" style="margin:0 0 12px">Lost or silent enquiries worth one more message.</p>
+  <div class="card" id="winList"></div>
 </section>
 
 <style>
@@ -322,6 +329,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <div class="card cap funnel"><h3>Enquiry to fee</h3><div id="funnel"></div></div>
     <div class="card cap srcs"><h3>Where admissions come from</h3><div class="scroll"><table id="bySrc"></table></div></div>
   </div>
+  <div class="card cap" id="teamCard" style="margin-top:16px" hidden><h3>Counsellor performance</h3><div class="scroll"><table id="byTeam"></table></div></div>
 </section>
 
 <section class="view" id="v-analytics" hidden>
@@ -435,6 +443,18 @@ td.r,th.r{text-align:right;white-space:nowrap}
     <p class="small">Don't add rank promises or results you can't prove. The assistant never promises outcomes.</p>
   </div>
   <div class="card sect"><h3>Data</h3><div class="acts" style="margin-top:14px"><button id="btnClearSample">Remove sample leads</button><button id="btnCsv">Copy all leads as CSV</button><span class="small" id="dataMsg"></span></div></div>
+  <div class="card sect"><h3>Counsellors</h3>
+    <p class="muted">One name per line. New form enquiries go to whoever has the fewest open leads.</p>
+    <textarea id="pTeam" rows="4" aria-label="Counsellor names" placeholder="Priya&#10;Karthik"></textarea>
+  </div>
+  <div class="card sect" id="formCard"><h3>Enquiry form and QR code</h3>
+    <p class="muted">Share the link or print the code at your front desk. Each enquiry appears in Leads.</p>
+    <div style="display:flex;gap:28px;flex-wrap:wrap;align-items:center;margin-top:16px">
+      <img id="qrImg" alt="QR code for the enquiry form" width="180" height="180" style="border-radius:12px;background:#fff">
+      <div style="flex:1 1 280px;display:grid;gap:12px"><label>Where will you use it?<select id="qrSrc"><option value="walkin">Front desk (walk-in)</option><option value="web">Website or social media</option><option value="seminar">School seminar</option><option value="referral">Referral</option></select></label>
+      <label>Link<input id="qrLink" readonly></label>
+      <div class="acts"><button id="btnQrCopy">Copy link</button><a class="btn" id="btnQrSave" download="enquiry-qr.gif">Download QR</a><a class="btn" id="btnQrOpen" target="_blank" rel="noopener">Open form</a></div></div></div>
+  </div>
   <div class="savebar"><button class="pri" id="btnSaveProf">Save setup</button></div>
 </section>
 <section class="view" id="v-meta" hidden>
@@ -713,7 +733,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
    return sample;
  }
  function searchLeads(value){searchTerm=String(value||'').trim();clearTimeout(searchTimer);searchTimer=setTimeout(()=>{allLeads=[];nextCursor=null;hasMore=false;notifyLeads();refreshLeads()},250)}
- window.admissionData={api,db,loadSample,loadMoreLeads,fetchAllLeads,getStats,searchLeads,get hasMoreLeads(){return hasMore}};
+ window.admissionData={api,db,loadSample,loadMoreLeads,fetchAllLeads,getStats,searchLeads,refreshLeads,forgetLead(id){allLeads=allLeads.filter(lead=>lead.id!==id);invalidateStats();firstFingerprint=''},get hasMoreLeads(){return hasMore}};
 })();
 </script>
 <script>
@@ -810,6 +830,101 @@ function dueFollowups(list){
   return out.sort((a,b)=>score(b.l)-score(a.l));
 }
 
+/* ---------- counsellors, calls, win-back, duplicates ---------- */
+const team=()=>Array.isArray(profile?.team)?profile.team:[];
+const counOf=l=>l.metadata?.counsellor||'';
+const isOpen=l=>!['lost','paid'].includes(l.stage);
+let counFilter='';
+const setMeta=(l,patch)=>saveLead(l.id,{metadata:{...(l.metadata||{}),...patch}});
+function dueCalls(list){const end=new Date();end.setHours(23,59,59,999);return(list||leads).filter(l=>l.metadata?.callAt&&l.metadata.callAt<=+end&&l.stage!=='lost').sort((a,b)=>a.metadata.callAt-b.metadata.callAt)}
+const WIN={en:'Hi {name}, this is {inst}. You asked us about {course} earlier. We would be glad to help if you are still looking. Would you like to talk to a counsellor? If not, just reply NO and we will not message again.',
+ ta:'வணக்கம் {name}, {inst} இலிருந்து பேசுகிறோம். முன்பு {course} பற்றி கேட்டிருந்தீர்கள். இன்னும் பயிற்சி தேடுகிறீர்களா? ஆலோசகருடன் பேச விருப்பமா? வேண்டாம் என்றால் NO என்று பதில் அனுப்புங்கள், மீண்டும் செய்தி அனுப்ப மாட்டோம்.',
+ tg:'Hi {name}, {inst} la irundhu pesrom. Munnadi {course} pathi ketinga. Innum coaching thedureengala? Counsellor kooda pesa venuma? Venam na NO nu reply pannunga, thirumba message panna maatom.'};
+const NO_CONTACT='Asked not to be contacted';
+function winBack(){
+  const day=24*HR,busyIds=new Set(dueFollowups().map(f=>f.l.id));
+  return leads.filter(l=>{
+    if(!l.phone||busyIds.has(l.id)||[NO_CONTACT,'Joined another institute'].includes(l.lostReason))return false;
+    const quiet=now()-Math.max(l.lastIn||0,l.lastOut||0,l.createdAt||0);
+    if(!(l.stage==='lost'?quiet>7*day:['new','qualified','counselled'].includes(l.stage)&&quiet>14*day))return false;
+    const log=(l.fuLog||[]).find(f=>f.key==='winback');
+    return !log||now()-log.at>(log.status==='sent'?30*day:2*day);
+  }).sort((a,b)=>Math.max(b.lastIn||0,b.createdAt||0)-Math.max(a.lastIn||0,a.createdAt||0)).slice(0,20).map(l=>({l,key:'winback'}));
+}
+function dupPairs(){
+  const seen=new Map(),used=new Set(),out=[];
+  for(const l of [...leads].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))){
+    const d=digits(l.phone),keys=[d.length>=10?'p'+d.slice(-10):'',l.email?'e'+l.email.trim().toLowerCase():''].filter(Boolean);
+    const first=keys.map(k=>seen.get(k)).find(Boolean);
+    if(first&&!used.has(l.id)&&!(first.platformUserId&&l.platformUserId)&&!(first.metadata?.notDup||[]).includes(l.id)){out.push([first,l]);used.add(l.id)}
+    keys.forEach(k=>{if(!seen.has(k))seen.set(k,l)});
+  }
+  return out;
+}
+function rTeamRow(){
+  const T=team(),names=[...new Set([...T,...leads.map(counOf).filter(Boolean)])];
+  $('#teamRow').hidden=!names.length;
+  if(counFilter&&counFilter!=='-'&&!names.includes(counFilter))counFilter='';
+  if(document.activeElement!==$('#counSel'))$('#counSel').innerHTML=[['','Everyone'],['-','Not assigned'],...names.map(n=>[n,n])].map(([v,t])=>`<option value="${esc(v)}"${v===counFilter?' selected':''}>${esc(t)}</option>`).join('');
+  const free=T.length?leads.filter(l=>isOpen(l)&&!counOf(l)).length:0;
+  $('#btnAssign').hidden=!free;if(!assigning)$('#btnAssign').textContent=`Share out ${free} unassigned`;
+  const D=dupPairs();$('#dupBar').style.display=D.length?'flex':'none';$('#dupBar').hidden=!D.length;
+  $('#dupText').textContent=D.length===1?'1 possible duplicate enquiry':`${D.length} possible duplicate enquiries`;
+}
+let assigning=false;
+async function autoAssign(){
+  const T=team();if(!T.length||assigning)return;assigning=true;const b=$('#btnAssign');b.disabled=true;
+  try{
+    const load=Object.fromEntries(T.map(n=>[n,leads.filter(l=>isOpen(l)&&counOf(l)===n).length]));
+    const L=leads.filter(l=>isOpen(l)&&!counOf(l)).sort((a,b)=>score(b)-score(a)).slice(0,50);let i=0;
+    for(const l of L){b.textContent=`Sharing out ${++i} of ${L.length}…`;const n=T.reduce((m,x)=>load[x]<load[m]?x:m,T[0]);load[n]++;await setMeta(l,{counsellor:n})}
+    toast(`${L.length} ${L.length===1?'lead':'leads'} shared out`);
+  }finally{assigning=false;b.disabled=false;render()}
+}
+function showDups(){
+  const D=dupPairs();if(!D.length){hideModal();return}
+  const box=l=>`<div style="flex:1 1 200px"><b>${esc(l.name||'Unnamed')}</b><div class="small">${esc([l.phone,l.email].filter(Boolean).join(' · '))}</div><div class="small">${esc([l.course||l.exam,SL[l.stage],l.source].filter(Boolean).join(' · '))} · ${ago(l.createdAt)}</div></div>`;
+  $('#modalBody').innerHTML=`<h2 style="font-size:24px;margin-bottom:6px">Possible duplicates</h2><p class="small">Merging keeps both conversations, notes and payments in one lead. It cannot be undone.</p><div style="max-height:55vh;overflow:auto">${D.slice(0,30).map(([a,b],i)=>`<div style="border-top:1px solid var(--line);padding:14px 0"><div style="display:flex;gap:16px;flex-wrap:wrap">${box(a)}${box(b)}</div><div class="acts" style="margin-top:10px"><button class="pri" data-merge="${i}">Merge</button><button data-keep="${i}">Different people</button></div></div>`).join('')}</div><div class="acts" style="margin-top:12px"><button id="mNo">Close</button></div>`;
+  $('#modal').hidden=false;$('#scrim').hidden=false;$('#mNo').onclick=hideModal;
+  $$('#modalBody [data-merge]').forEach(b=>b.onclick=async()=>{const[a,o]=D[+b.dataset.merge];b.disabled=true;b.textContent='Merging…';
+    try{const x=await window.admissionData.api('/api/leads/merge',{method:'POST',body:JSON.stringify({keepId:a.id,removeId:o.id})});
+      window.admissionData.forgetLead(x.removedId);leads=leads.filter(l=>l.id!==x.removedId);await window.admissionData.refreshLeads();toast('Leads merged');render();showDups()}
+    catch(e){toast(e.message||'Could not merge');b.disabled=false;b.textContent='Merge'}});
+  $$('#modalBody [data-keep]').forEach(b=>b.onclick=async()=>{const[a,o]=D[+b.dataset.keep];await setMeta(a,{notDup:[...(a.metadata?.notDup||[]),o.id].slice(-50)});render();showDups()});
+}
+function rCalls(){
+  const C=dueCalls();$('#callWrap').hidden=!C.length;
+  $('#callList').innerHTML=C.map(l=>`<div class="fu" data-id="${esc(l.id)}"><div class="top2"><span class="dot ${temp(score(l))}"></span><b>${esc(l.name||'Unnamed')}</b><span class="pill${l.metadata.callAt<now()?' warn':''}">${l.metadata.callAt<now()?'Overdue':'Today'} · ${esc(fmtWhen(l.metadata.callAt))}</span><span class="small">${esc([l.course||l.exam,counOf(l)].filter(Boolean).join(' · '))}</span></div>
+    ${l.metadata.callNote?`<p style="margin:8px 0">${esc(l.metadata.callNote)}</p>`:''}
+    <div class="acts">${l.phone?`<a class="btn" href="tel:${esc(l.phone.replace(/[^\d+]/g,''))}">Call ${esc(l.phone)}</a>`:''}<button data-c="done">Done</button><button class="ghost" data-c="later">Tomorrow</button><button class="ghost" data-c="open">Open lead</button></div></div>`).join('');
+}
+function rWin(){
+  const W=winBack();
+  $('#winList').innerHTML=W.length?W.map((f,i)=>{const l=f.l,t=(WIN[l.lang]||WIN.en).replace('{name}',l.name||'there').replace('{inst}',profile?.name||'our institute').replace('{course}',l.course||l.exam||'coaching');
+    return`<div class="fu" data-i="${i}"><div class="top2"><b>${esc(l.name||'Unnamed')}</b><span class="pill">${esc(l.stage==='lost'?(l.lostReason||'Lost'):'Gone quiet')}</span><span class="small">${esc(l.course||l.exam||'')} · last contact ${ago(Math.max(l.lastIn||0,l.lastOut||0,l.createdAt||0))}</span></div>
+    <textarea aria-label="Message">${esc(t)}</textarea><div class="acts"><a class="btn" data-w="send" href="#" target="_blank" rel="noopener">Approve and open WhatsApp</a>${l.stage==='lost'?'<button data-w="reopen">Reopen lead</button>':''}<button class="ghost" data-w="skip">Skip</button><button class="ghost" data-w="never">Never contact</button></div></div>`}).join(''):'<div class="empty">Nobody to win back right now. Lost leads appear here after 7 days, silent ones after 14.</div>';
+  $$('#winList .fu').forEach(el=>{const f=W[+el.dataset.i],ta=el.querySelector('textarea'),q=k=>el.querySelector(`[data-w=${k}]`);
+    const upd=()=>q('send').href=waLink(f.l.phone,ta.value);upd();ta.oninput=upd;
+    q('send').onclick=()=>{logFu(f,'sent',ta.value)};
+    q('skip').onclick=()=>logFu(f,'skipped');
+    q('never').onclick=()=>saveLead(f.l.id,{stage:'lost',lostFrom:f.l.stage==='lost'?f.l.lostFrom??null:f.l.stage,lostReason:NO_CONTACT}).then(()=>toast('Will not be contacted again'));
+    if(q('reopen'))q('reopen').onclick=()=>moveStage(f.l.id,'qualified')});
+}
+let qrReady=null;
+function rQr(){
+  const link=location.origin+'/enquiry?src='+$('#qrSrc').value;$('#qrLink').value=link;$('#btnQrOpen').href=link;
+  qrReady=qrReady||new Promise((ok,no)=>{const x=document.createElement('script');x.src='/qr.js';x.onload=ok;x.onerror=()=>{qrReady=null;no()};document.head.append(x)});
+  qrReady.then(()=>{const q=qrcode(0,'M');q.addData(link);q.make();const url=q.createDataURL(10,40);$('#qrImg').src=url;$('#btnQrSave').href=url}).catch(()=>toast('Could not draw the QR code'));
+}
+let teamLeads=null,teamAt=0;
+function rTeamReport(days){
+  const T=team();$('#teamCard').hidden=!T.length;if(!T.length)return;
+  if(!teamLeads||now()-teamAt>6e4){teamAt=now();window.admissionData.fetchAllLeads().then(x=>{teamLeads=x;if(view==='reports')rTeamReport(days)}).catch(()=>{});if(!teamLeads)return}
+  const L=teamLeads.filter(l=>(l.createdAt||0)>=now()-days*24*HR),names=[...new Set([...T,...L.map(counOf).filter(Boolean)])];if(L.some(l=>!counOf(l)))names.push('');
+  $('#byTeam').innerHTML=`<thead><tr><th>Counsellor</th><th class="r">Leads</th><th class="r">Contacted</th><th class="r">Admitted</th><th class="r">Rate</th><th class="r">Fees</th><th class="r">Calls overdue</th></tr></thead><tbody>${names.map(n=>{const M=L.filter(l=>counOf(l)===n),a=M.filter(l=>['admitted','paid'].includes(l.stage)).length;
+    return`<tr><td>${esc(n||'Not assigned')}</td><td class="r">${M.length}</td><td class="r">${M.filter(l=>l.lastOut||!['new','lost'].includes(l.stage)).length}</td><td class="r">${a}</td><td class="r">${M.length?Math.round(a/M.length*100)+'%':'—'}</td><td class="r">${inr(M.reduce((x,l)=>x+(+l.fee?.paid||0),0))}</td><td class="r">${M.filter(l=>l.metadata?.callAt&&l.metadata.callAt<now()&&l.stage!=='lost').length}</td></tr>`}).join('')}</tbody>`;
+}
+
 /* ---------- data ---------- */
 async function saveLead(id,patch){
   const l=leads.find(x=>x.id===id)||{};const merged={...l,...patch,updatedAt:now()};delete merged.id;
@@ -828,10 +943,10 @@ function countUp(root){if(calm)return;root.querySelectorAll('[data-count]').forE
 let pendingAnim=true;
 function show(v){if(v==='meta'&&window.__authUser&&!window.__authUser.isAdmin)v='inbox';view=v;pendingAnim=true;$$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);$$('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));render()}
 function render(){
-  const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length;
+  const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length+dueCalls().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},ads:rAds,adstudio:rAdStudio,setup:()=>{},chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
+  ({inbox:rInbox,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},ads:rAds,adstudio:rAdStudio,setup:rQr,chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -841,8 +956,10 @@ function rInbox(){
   const dashSel=$('#dashAcctSel'),dashRow=$('#dashAcctRow');
   dashRow.hidden=accts.length<2;
   if(accts.length>1)dashSel.innerHTML=`<option value="">All accounts</option>`+accts.map(a=>`<option value="${esc(a.igUserId)}"${a.igUserId===igAccount?' selected':''}>@${esc(a.username||a.igUserId)}</option>`).join('');
-  const scoped=igAccount&&accts.length>1?leads.filter(l=>l.platformPageId===igAccount):leads;
-  const TL=[['hot','Hot right now','var(--hot)',scoped.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length],['waiting','Waiting for reply','var(--yel)',scoped.filter(waiting).length],['fu','Follow-ups due','var(--teal)',dueFollowups(scoped).length],['admitted','Admitted','var(--ok)',scoped.filter(l=>['admitted','paid'].includes(l.stage)).length]];
+  rTeamRow();
+  const byAcct=igAccount&&accts.length>1?leads.filter(l=>l.platformPageId===igAccount):leads;
+  const scoped=counFilter?byAcct.filter(l=>counFilter==='-'?!counOf(l):counOf(l)===counFilter):byAcct;
+  const TL=[['hot','Hot right now','var(--hot)',scoped.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length],['waiting','Waiting for reply','var(--yel)',scoped.filter(waiting).length],['fu','Follow-ups due','var(--teal)',dueFollowups(scoped).length+dueCalls(scoped).length],['admitted','Admitted','var(--ok)',scoped.filter(l=>['admitted','paid'].includes(l.stage)).length]];
   $('#tiles').innerHTML=TL.map(([k,t,c,n])=>`<button class="tile ${filter===k?'on':''}" data-tile="${k}" style="--c:${c}"><b data-count="${n}">${n}</b><span>${t}</span></button>`).join('');
   const custom=filter.startsWith('stage:')?'Stage: '+SL[filter.slice(6)]:filter.startsWith('src:')?'Source: '+filter.slice(4):'';
   $('#filters').innerHTML=(custom?`<button class="chip custom" data-f="all">${esc(custom)} ✕</button>`:'')+FILTERS.map(([k,t])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${t}</button>`).join('');
@@ -865,13 +982,15 @@ function rInbox(){
   $('#leadList').innerHTML=L.length?L.map(l=>{const s=score(l),t=temp(s);return`<div class="row" data-id="${esc(l.id)}" tabindex="0">
     <span class="dot ${t}" title="${t}"></span>
     <div><div class="nm">${esc(l.name||'Unnamed enquiry')}${['instagram','instagram_login'].includes(l.platform)?' <span class="pill ig">Instagram</span>':''}${l.platform==='instagram_login'&&igAccounts().length>1&&igAccountName(l.platformPageId)?' <span class="small">· '+esc(igAccountName(l.platformPageId))+'</span>':''}${l.sample?' <span class="small">· sample</span>':''}</div><div class="sub">${esc([igKindLabel(l),l.course||l.exam,l.classStage,l.city].filter(Boolean).join(' · ')||'Course not captured yet')}</div></div>
-    <div class="c3"><span class="pill">${esc(SL[l.stage]||l.stage)}</span>${waiting(l)?' <span class="pill warn">Reply due</span>':''}</div>
-    <div class="c4 sub">${esc(l.source||'')} · ${ago(l.lastIn||l.createdAt)}</div>
+    <div class="c3"><span class="pill">${esc(SL[l.stage]||l.stage)}</span>${waiting(l)?' <span class="pill warn">Reply due</span>':''}${l.metadata?.callAt&&l.metadata.callAt<now()?' <span class="pill warn">Call due</span>':''}</div>
+    <div class="c4 sub">${esc(l.source||'')} · ${ago(l.lastIn||l.createdAt)}${counOf(l)?' · '+esc(counOf(l)):''}</div>
     <div class="c5"><div class="bar"><i class="${t}" style="width:${s}%"></i></div><span class="small">Score ${s}</span></div>
     <div class="qa">${l.phone?`<a href="${esc(waLink(l.phone,''))}" target="_blank" rel="noopener" title="WhatsApp ${esc(l.phone)}">WhatsApp</a>`:'<span class="small">No phone</span>'}${nextStage(l.stage)&&l.stage!=='lost'?`<button data-next="${esc(l.id)}" title="Move to ${SL[nextStage(l.stage)]}">${SHORT[nextStage(l.stage)]} ›</button>`:''}</div></div>`}).join(''):`<div class="empty">${leads.length?'No leads match this filter.':'No enquiries yet. Try the AI enquiry chat, add a lead, or import from your ad form.'}</div>`;
   $('#btnMore').hidden=!window.admissionData?.hasMoreLeads;
 }
 function rFu(){
+  if(document.activeElement?.closest('#v-followups textarea'))return; // do not wipe a message while it is being edited
+  rCalls();rWin();
   const F=dueFollowups();
   $('#fuList').innerHTML=F.length?F.map((f,i)=>`<div class="fu" data-i="${i}">
     <div class="top2"><span class="dot ${temp(score(f.l))}"></span><b>${esc(f.l.name||'Unnamed')}</b><span class="pill">${RULE_LABEL[f.k]}</span><span class="small">${esc(f.l.course||f.l.exam||'')} · last contact ${ago(Math.max(f.l.lastIn||0,f.l.lastOut||0,f.l.createdAt||0))}</span></div>
@@ -910,6 +1029,7 @@ function rReports(){
     .map(([v,t,s,c,f])=>`<div class="card kpi"><div class="big"${c!=null?` data-count="${c}" data-fmt="${f||''}"`:''}>${esc(v)}</div><b>${t}</b><span class="small">${esc(s)}</span></div>`).join('');
   const steps=[['new','Enquired'],['qualified','Qualified'],['booked','Booked counselling'],['counselled','Attended'],['admitted','Admitted'],['paid','Fee fully paid']];
   $('#funnel').innerHTML=steps.map(([k,t])=>{const c=reached(k);return`<div class="fr" data-st="${k}" tabindex="0" title="Show these leads"><span class="small">${t}</span><div class="fb" style="width:${n?Math.max(2,c/n*100):0}%"></div><b style="text-align:right">${c}</b></div>`}).join('')+`<p class="small">Lost: ${+summary.lost||0}. Reasons are recorded on each lead.</p>`;
+  rTeamReport(days);
   const rows=reportData.sources||[];
   $('#bySrc').innerHTML=`<thead><tr><th>Source</th><th class="r">Enquiries</th><th class="r">Admitted</th><th class="r">Rate</th><th class="r">Fees</th></tr></thead><tbody>${rows.map(v=>`<tr data-src="${esc(v.source)}" tabindex="0"><td>${esc(v.source)}</td><td class="r">${v.count}</td><td class="r">${v.admitted}</td><td class="r">${pct(v.admitted,v.count)}</td><td class="r">${inr(v.fees)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No enquiries in this period.</td></tr>'}</tbody>`;
 }
@@ -952,7 +1072,10 @@ function rDrawer(){
    <div class="card"><div class="form">
      <div style="grid-column:1/-1"><label style="margin-bottom:6px">Stage (tap to move)</label><div class="steps" id="dSteps">${STAGES.map(([k,v])=>`<button data-st="${k}" class="${k==='lost'?'lostb ':''}${l.stage===k?'now':ORDER.indexOf(k)>=0&&ORDER.indexOf(k)<ORDER.indexOf(l.stage)?'done':''}">${v}</button>`).join('')}</div></div>
      <label>Counselling at<input type="datetime-local" id="dCounsel" value="${dt}"></label>
-     ${l.stage==='lost'?`<label>Reason lost<select id="dLost">${['','Joined another institute','Fees too high','Not interested now','Could not reach','Location / timing'].map(r=>`<option ${l.lostReason===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>`:''}
+     <label>Counsellor<select id="dCoun"><option value="">Not assigned</option>${[...new Set([...team(),counOf(l)].filter(Boolean))].map(n=>`<option${n===counOf(l)?' selected':''}>${esc(n)}</option>`).join('')}</select>${team().length?'':'<span class="small">Add counsellors in Setup</span>'}</label>
+     <label>Next call<input type="datetime-local" id="dCall" value="${l.metadata?.callAt?new Date(l.metadata.callAt-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):''}"></label>
+     <label>Call note<input id="dCallNote" maxlength="200" placeholder="What to talk about" value="${esc(l.metadata?.callNote||'')}"></label>
+     ${l.stage==='lost'?`<label>Reason lost<select id="dLost">${['','Joined another institute','Fees too high','Not interested now','Could not reach','Location / timing',NO_CONTACT].map(r=>`<option ${l.lostReason===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>`:''}
    </div></div>
    <div class="card"><h3 style="font-size:17px;margin-bottom:10px">Student details</h3><div class="form">
      ${[['name','Name'],['phone','Phone'],['course','Course'],['exam','Exam'],['classStage','Class / year'],['examYear','Target exam year'],['mode','Mode / branch'],['city','City']].map(([k,v])=>`<label>${v}<input data-k="${k}" value="${esc(l[k])}"></label>`).join('')}
@@ -978,6 +1101,9 @@ function rDrawer(){
   $('#dSave').onclick=async()=>{const p={};$$('#drawer [data-k]').forEach(e=>p[e.dataset.k]=e.value.trim());await saveLead(l.id,p);toast('Saved')};
   $('#dSteps').onclick=e=>{const b=e.target.closest('[data-st]');if(b)moveStage(l.id,b.dataset.st)};
   $('#dCounsel').onchange=async e=>{const v=e.target.value;const p={counselAt:v?new Date(v).getTime():null};if(v&&['new','qualified'].includes(l.stage))p.stage='booked';await saveLead(l.id,p);toast('Counselling time saved')};
+  $('#dCoun').onchange=async e=>{await setMeta(l,{counsellor:e.target.value});toast('Counsellor saved')};
+  $('#dCall').onchange=async e=>{const v=e.target.value;await setMeta(leads.find(x=>x.id===l.id)||l,{callAt:v?new Date(v).getTime():null});toast(v?'Call reminder saved':'Call reminder removed')};
+  $('#dCallNote').onchange=async e=>{await setMeta(leads.find(x=>x.id===l.id)||l,{callNote:e.target.value.trim()});toast('Call note saved')};
   if($('#dLost'))$('#dLost').onchange=e=>saveLead(l.id,{lostReason:e.target.value});
   $('#dFee').onclick=async()=>{const tot=+digits($('#dFeeT').value)||0,pay=+digits($('#dPay').value)||0;const f={total:tot,paid:(+l.fee?.paid||0)+pay,payments:(l.fee?.payments||[]).concat(pay?[{amt:pay,at:now()}]:[])};
     const p={fee:f};if(tot&&f.paid>=tot&&l.stage==='admitted')p.stage='paid';if(pay&&['new','qualified','booked','counselled'].includes(l.stage))p.stage=tot&&f.paid>=tot?'paid':'admitted';await saveLead(l.id,p);toast('Fees saved')};
@@ -1113,9 +1239,9 @@ function importForm(){
 
 /* ---------- setup ---------- */
 function courseRow(c={}){return`<div class="crow"><input aria-label="Course" class="cN" value="${esc(c.name)}"><input aria-label="Exam" class="cE" value="${esc(c.exam)}"><input aria-label="Fee" class="cF" inputmode="numeric" value="${esc(c.fee)}"><input aria-label="Next batch" class="cB" value="${esc(c.batch)}"><button class="ghost cX" aria-label="Remove">✕</button></div>`}
-function fillSetup(p){p=p||{};$('#pName').value=p.name||'';$('#pCity').value=p.city||'';$('#pPhone').value=p.phone||'';$('#pSlots').value=p.slots||'';$('#pFaq').value=p.faq||'';
+function fillSetup(p){p=p||{};$('#pName').value=p.name||'';$('#pCity').value=p.city||'';$('#pPhone').value=p.phone||'';$('#pSlots').value=p.slots||'';$('#pFaq').value=p.faq||'';$('#pTeam').value=(p.team||[]).join('\n');
   $('#courses').innerHTML=(p.courses?.length?p.courses:[{}]).map(courseRow).join('')}
-function readSetup(){return{name:$('#pName').value.trim(),city:$('#pCity').value.trim(),phone:$('#pPhone').value.trim(),slots:$('#pSlots').value.trim(),faq:$('#pFaq').value.trim(),
+function readSetup(){return{name:$('#pName').value.trim(),city:$('#pCity').value.trim(),phone:$('#pPhone').value.trim(),slots:$('#pSlots').value.trim(),faq:$('#pFaq').value.trim(),team:[...new Set($('#pTeam').value.split('\n').map(x=>x.trim().slice(0,80)).filter(Boolean))].slice(0,50),
   courses:$$('#courses .crow').map(r=>({name:r.querySelector('.cN').value.trim(),exam:r.querySelector('.cE').value.trim().toUpperCase(),fee:+digits(r.querySelector('.cF').value)||0,batch:r.querySelector('.cB').value.trim()})).filter(c=>c.name)}}
 
 const META_PERMISSIONS=['pages_show_list','pages_read_engagement','read_insights','pages_manage_metadata','pages_messaging','pages_manage_ads','leads_retrieval','instagram_basic','instagram_manage_insights','instagram_manage_messages','ads_read','ads_management','business_management'];
@@ -1548,6 +1674,14 @@ $('#scrim').onclick=()=>{hideModal();closeLead()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideModal();closeLead()}
   if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();location.hash='#inbox';setTimeout(()=>$('#q').focus(),0)}});
 $('#period').onchange=rReports;
+$('#counSel').onchange=e=>{counFilter=e.target.value;e.target.blur();rInbox()};
+$('#btnAssign').onclick=autoAssign;$('#btnDup').onclick=showDups;$('#qrSrc').onchange=rQr;
+$('#btnQrCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#qrLink').value);toast('Link copied')}catch{$('#qrLink').select();toast('Press Ctrl+C to copy')}};
+$('#callList').onclick=async e=>{const b=e.target.closest('[data-c]');if(!b)return;const l=leads.find(x=>x.id===b.closest('.fu').dataset.id);if(!l)return;
+  if(b.dataset.c==='open')return openLead(l.id);
+  if(b.dataset.c==='done'){await setMeta(l,{callAt:null,callNote:'',lastCallAt:now()});await saveLead(l.id,{lastOut:now()});toast('Call done')}
+  else{const d=new Date();d.setDate(d.getDate()+1);d.setHours(10,0,0,0);await setMeta(l,{callAt:+d});toast('Moved to tomorrow, 10 am')}
+  render()};
 $('#analyticsDays').onchange=()=>{analyticsData=null;if(view==='analytics')rAnalytics()};
 $('#btnAnalyticsRefresh').onclick=async()=>{
   const button=$('#btnAnalyticsRefresh');button.disabled=true;$('#analyticsStatus').textContent='Refreshing Instagram and Page insights…';
