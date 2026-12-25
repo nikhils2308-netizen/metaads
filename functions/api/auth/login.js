@@ -1,3 +1,4 @@
+import { spaceForEmail } from "../../../lib/workspace.js";
 import { createSessionCookie, isEmailAllowed, json, verifyGoogleIdToken } from "../../../lib/verify.js";
 
 export async function onRequestPost({ request, env }) {
@@ -12,6 +13,7 @@ export async function onRequestPost({ request, env }) {
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   const user = await verifyGoogleIdToken(String(body?.credential || ""), clientId);
   if (!user) return json(401, { error: "Google sign-in could not be verified" });
+  env = await spaceForEmail(env, user.email);
   if (!isEmailAllowed(user.email, env.ALLOWED_EMAILS)) return json(403, { error: "This Google account is not on the allowed email list" });
   const now = Date.now();
   try {
@@ -19,7 +21,7 @@ export async function onRequestPost({ request, env }) {
       VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET id = excluded.id, name = excluded.name, last_seen_at = excluded.last_seen_at`)
       .bind(user.id, user.email, user.name, now, now).run();
     const cookie = await createSessionCookie(user, env, request);
-    return json(200, { user, isAdmin: isEmailAllowed(user.email, env.ADMIN_EMAILS) }, { "set-cookie": cookie });
+    return json(200, { user, isAdmin: isEmailAllowed(user.email, env.ADMIN_EMAILS), space: env.SPACE || "" }, { "set-cookie": cookie });
   } catch (error) {
     return json(500, { error: "Could not create the app session" });
   }
