@@ -1,5 +1,6 @@
 import { isEmailAllowed } from "../../../lib/verify.js";
 import { instagramText as clean, logInstagramActivity, upsertInstagramAccount, verifyInstagramState } from "../../../lib/instagram-connect.js";
+import { findAdAccounts } from "../../../lib/meta-ad-accounts.js";
 import { igGet, metaVersion, safeMetaError, subscribeInstagramWebhooks } from "./_shared.js";
 
 function redirect(origin, params) {
@@ -60,6 +61,8 @@ export async function onRequestGet({ request, env }) {
         await logInstagramActivity(env.DB, { email: state.email }, "instagram_webhooks_subscribe_failed", `${resolvedId}: ${safeMetaError(error)}`.slice(0, 160));
       }
     }
+    // Ad accounts are optional, so a problem here must not undo the connection.
+    try { await findAdAccounts(env); } catch { /* The Ads page can look again. */ }
     return redirect(origin, { ig: "connected", accounts: names.join(",").slice(0, 300) });
   } catch (error) {
     return redirect(origin, { ig: "error", message: safeMetaError(error) });
