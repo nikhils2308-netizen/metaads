@@ -78,7 +78,8 @@ main{max-width:1080px;margin:0 auto;padding:0 22px 100px}
 button{cursor:pointer;border:0;background:var(--soft);border-radius:980px;padding:10px 20px;min-height:44px;font-weight:500;transition:transform .2s var(--ease),background-color .2s,box-shadow .3s,color .2s}
 button:hover{background:light-dark(#dcdce1,#3a3a3c)}
 button:active,a.btn:active,.qa a:active{transform:scale(.97)}
-button.pri{background:var(--blue);color:#fff}
+@media(max-width:700px){#adsKpis .tile b{font-size:26px}}
+button.pri,a.btn.pri{background:var(--blue);color:#fff}
 button.pri:hover{background:var(--blueh)}
 button.ghost{background:none;color:var(--blue)}
 button.ghost:hover{background:none;text-decoration:underline}
@@ -308,9 +309,10 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .posts-scroll table{table-layout:fixed}
 .posts-scroll th:first-child,.posts-scroll td:first-child{width:auto;overflow:hidden}
 .posts-scroll .post-title{display:inline-block;max-width:calc(100% - 56px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
-.posts-scroll th:nth-child(2),.posts-scroll td:nth-child(2){width:72px}
-.posts-scroll th:nth-child(n+3),.posts-scroll td:nth-child(n+3){width:46px;padding-left:4px;padding-right:4px}
+.posts-scroll th:nth-child(2),.posts-scroll td:nth-child(2){width:118px}
+.posts-scroll th:nth-child(n+3),.posts-scroll td:nth-child(n+3){width:84px;padding-left:4px;padding-right:4px}
 .posts-scroll th.r{white-space:normal;font-size:11px;line-height:1.25}
+.posts-scroll th button{font-size:13px;padding:0;min-height:32px;white-space:nowrap}
 @media(max-width:700px){
   .posts-scroll{overflow-x:auto}
   .posts-scroll table{table-layout:auto;min-width:760px}
@@ -351,6 +353,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .igbars i{flex:1;display:block;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
 .igbars i.na{background:var(--soft)}
 .igbars i:hover{opacity:.75}
+#igBestTime:empty{display:none}
 .iglab{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
 .igm{border-top:1px solid light-dark(rgba(0,0,0,.08),rgba(255,255,255,.1));padding:16px 0}
 .igm p{margin:6px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -374,33 +377,34 @@ td.r,th.r{text-align:right;white-space:nowrap}
 
 <section class="view" id="v-analytics" hidden>
   <div class="hero">
-    <div class="eyebrow b">Meta performance</div>
+    <div class="eyebrow b">Instagram performance</div>
     <h1>Analytics.</h1>
-    <p>Read-only views and engagement for the connected Instagram account and Facebook Page.</p>
-    <div class="acts"><label style="width:180px;text-align:left">Period<select id="analyticsDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label><button class="pri" id="btnAnalyticsRefresh">Refresh</button><span class="small" id="analyticsUpdated"></span></div>
+    <p>Pick an account and a period to see how it is doing.</p>
+    <div class="acts" id="anTools"><label style="width:260px;text-align:left">Account<select id="igAccountSel"></select></label><label style="width:180px;text-align:left">Period<select id="analyticsDays"><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="28">Last 28 days</option></select></label><button class="pri" id="btnAnalyticsRefresh">Refresh</button><span class="small" id="analyticsUpdated"></span></div>
   </div>
   <div id="analyticsStatus" class="small" role="status"></div>
-  <div id="analyticsKpis" class="tiles"></div>
-  <div class="card sect"><h3>Views over time</h3><svg id="analyticsChart" viewBox="0 0 800 220" role="img" aria-label="Meta views over time" style="width:100%;height:auto;min-height:150px"></svg></div>
-  <div class="card sect"><h3>Recent posts</h3><div class="scroll posts-scroll"><table id="analyticsPosts"></table></div></div>
-  <div class="card sect" id="igAnalyticsCard" hidden>
-    <div class="acts" style="align-items:center"><h3 style="margin-right:auto">Instagram</h3><select id="igAccountSel" aria-label="Instagram account" hidden></select><button id="btnIgRefresh">Refresh</button></div>
-    <p class="small" id="igAnalyticsStatus" role="status"></p>
-    <p class="small" id="igInsightsNote" role="status" hidden></p>
-    <div id="igKpis" class="tiles" style="margin-top:14px"></div>
-    <div id="igGrid" class="ig-grid" style="margin-top:16px"></div>
-    <div id="igBestTime" style="margin-top:20px"></div>
+  <div id="anBody" hidden>
+    <div class="card sect"><h3 id="anName"></h3><p class="small" id="anNote" role="status" hidden></p><div class="igk" id="analyticsKpis"></div>
+      <h3 style="font-size:17px;margin-bottom:12px">Views each day</h3><div class="igbars" id="anBars" role="img"></div><div class="iglab" id="anLab"></div></div>
+    <div class="card sect"><h3>Posts</h3><p class="muted">Totals for each post since it was published.</p><div class="scroll posts-scroll"><table id="analyticsPosts"></table></div></div>
+    <div class="card sect" id="igBestTime"></div>
   </div>
 </section>
 <section class="view" id="v-ads" hidden>
   <div class="hero">
-    <div class="eyebrow b">Read-only advertising insights</div><h1>Ads.</h1>
-    <p>Performance and CRM outcomes. Create and manage campaigns in Meta Ads Manager.</p>
-    <div class="acts"><label style="width:180px;text-align:left">Period<select id="adsDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><label style="width:180px;text-align:left">Level<select id="adsLevel"><option value="ad">Ads</option><option value="adset">Ad sets</option><option value="campaign">Campaigns</option></select></label><button class="pri" id="btnAdsRefresh">Refresh</button><span class="small" id="adsUpdated"></span></div>
+    <div class="eyebrow b">Meta ads</div><h1>Ads.</h1>
+    <p>See what each ad costs and how many leads and admissions it brings.</p>
+    <div class="acts"><label id="adsAcctWrap" style="width:220px;text-align:left" hidden>Ad account<select id="adsAcct"></select></label><label style="width:180px;text-align:left">Period<select id="adsDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><label style="width:180px;text-align:left">Level<select id="adsLevel"><option value="ad">Ads</option><option value="adset">Ad sets</option><option value="campaign">Campaigns</option></select></label><button class="pri" id="btnAdsRefresh">Refresh</button><button id="btnAdsMake" hidden>Make an ad</button><span class="small" id="adsUpdated"></span></div>
   </div>
-  <div id="adsStatus" class="small" role="status">Waiting for Meta Ads Insights snapshots.</div>
+  <div class="card sect" id="adsSetup" hidden><h3>Connect your ad account</h3>
+    <p class="muted">Your Instagram is connected, but no ad account was shared yet.</p>
+    <ol style="margin:12px 0 0;padding-left:20px;line-height:1.7"><li>Press the button below. Facebook opens.</li><li>Under <b>Ad account</b>, tick your ad account.</li><li>Press Next, then Confirm.</li></ol>
+    <p class="small">This does not start any ad and does not spend money.</p>
+    <div class="acts" style="margin-top:14px"><button class="pri" id="btnAdsConnect">Connect ad account</button><button id="btnAdsCheck">I did this, check again</button></div></div>
+  <div id="adsStatus" class="small" role="status"></div>
   <div id="adsKpis" class="tiles"></div>
-  <div class="card sect"><h3>Ads Insights</h3><div class="scroll"><table id="adsTable"></table></div></div>
+  <div class="card sect" id="adsCampCard" hidden><h3>Your campaigns</h3><p class="muted">Paused ads cost nothing. Start or stop them in Meta Ads Manager.</p><div class="scroll"><table id="adsCampTable"></table></div></div>
+  <div class="card sect"><h3>Results</h3><div class="scroll"><table id="adsTable"></table></div></div>
 </section>
 
 <style>
@@ -787,7 +791,7 @@ const HR=36e5, now=()=>Date.now();
 let db=null, sample=null, leads=[], profile=null, view='inbox', filter='all', cur=null, chatId=null, busy=false;
 let metaData=null,metaLoading=false,metaSdkPromise=null,metaSdkAppId='',metaSdkReady=false,metaActivityLoaded=false;
 let igDetailsFor=null;
-let igData=null,igLoading=false,igMedia=null,igInsights=null,igSub=null,igSubLoading=false;
+let igData=null,igLoading=false,igMedia=null,igSub=null,igSubLoading=false;
 let igSyncData=null,igSyncLoading=false,igBestTimeData=null,igBestTimeLoading=false;
 let igInboxItems=null,igInboxLoadingFor=null;
 // Several Instagram accounts can be connected; igAccount is the one being viewed ('' = default).
@@ -795,11 +799,11 @@ let igAccount=(()=>{try{return localStorage.getItem('igAccount')||''}catch{retur
 function igAccounts(){return igData?.accounts||[]}
 function igQ(extra){const q=new URLSearchParams();if(igAccount)q.set('account',igAccount);for(const[k,v]of Object.entries(extra||{}))if(v)q.set(k,v);const t=q.toString();return t?'?'+t:''}
 function igAccountName(id){const a=igAccounts().find(x=>x.igUserId===id);return a?'@'+(a.username||a.igUserId):''}
-function setIgAccount(id){igAccount=id||'';try{localStorage.setItem('igAccount',igAccount)}catch{}igMedia=null;igInsights=null;igSub=null;igBestTimeData=null;adStudioData=null;
+function setIgAccount(id){igAccount=id||'';try{localStorage.setItem('igAccount',igAccount)}catch{}igMedia=null;igSub=null;igBestTimeData=null;adStudioData=null;
   igDetailsFor=null;if(igData){const list=igAccounts();const next=list.find(a=>a.igUserId===igAccount)||[...list].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];if(next)igData={...igData,connection:next}}
   if(view==='meta'||view==='analytics'){igData=null;rInstagram()}if(view==='adstudio')rAdStudio();if(view==='inbox')rInbox()}
 function igAccountOptions(){const list=igAccounts();const sel=igData?.connection?.igUserId||'';return list.map(a=>`<option value="${esc(a.igUserId)}"${a.igUserId===sel?' selected':''}>@${esc(a.username||a.igUserId)}</option>`).join('')}
-let analyticsData=null,analyticsLoading=false,analyticsSort={key:'views',direction:-1};
+let analyticsSort={key:'views',direction:-1};
 let adsData=null,adsLoading=false;
 let adStudioData=null,adStudioLoading=false,adCopiesData=null,adCopiesLoading=false,copyResult=null,copyBusy=false;
 let reportData=null,reportDays=0,reportLoading=false,reportGeneration=0;
@@ -986,7 +990,7 @@ function render(){
   const hot=leads.filter(l=>l.stage!=='lost'&&temp(score(l))==='hot').length;const fu=dueFollowups().length+dueCalls().length;
   $('#nHot').hidden=!hot;$('#nHot').textContent=hot;$('#nFu').hidden=!fu;$('#nFu').textContent=fu;
   $('#instName').textContent=profile?.name||'AI Admission Recovery';
-  ({inbox:rInbox,instagram:rIgPage,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rAnalytics();rInstagram()},ads:rAds,adstudio:rAdStudio,setup:rQr,chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
+  ({inbox:rInbox,instagram:rIgPage,followups:rFu,pipeline:rBoard,reports:rReports,analytics:()=>{rInstagram();rAnalytics()},ads:rAds,adstudio:rAdStudio,setup:rQr,chat:rChat,meta:()=>{rMeta();rInstagram()}})[view]();
   if(pendingAnim&&(leads.length||profile)){pendingAnim=false;const sec=$('#v-'+view);sec.querySelectorAll('.row,.kc,.kpi,.fu,.tile,.fr,.sect,.cap,.phone').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,14)));animate(sec);countUp(sec)}
 }
 const FILTERS=[['all','All open'],['hot','Hot'],['waiting','Waiting for reply'],['today','New today'],['admitted','Admitted'],['lost','Lost']];
@@ -1393,29 +1397,7 @@ function loadIgSubStatus(){
     .catch(error=>{igSub={error:error.message||'Could not load webhook subscription status'};renderIgBody()})
     .finally(()=>{igSubLoading=false});
 }
-function renderIgAnalytics(){
-  $('#igAnalyticsCard').hidden=!igData?.connection?.connected;
-  if(!igData?.connection?.connected)return;
-  const sel=$('#igAccountSel');sel.hidden=igAccounts().length<2;sel.innerHTML=igAccountOptions();
-  const insightsOff=igInsights?.insightsAvailable===false||igInsights?.available===false;
-  const note=igInsights?.insightsNote||igInsights?.note||igMedia?.insightsNote||'';
-  $('#igInsightsNote').hidden=!note;
-  $('#igInsightsNote').textContent=note;
-  if(igInsights){
-    const l7=igInsights.last7||{},l28=igInsights.last28||{};
-    const cards=[[igInsights.followerCount,'Followers'],[l28.reach,'Reach (28d)'],[l28.views,'Views (28d)'],[l28.profileViews,'Profile views (28d)'],[l7.reach,'Reach (7d)'],[l7.views,'Views (7d)']];
-    $('#igKpis').innerHTML=cards.map(([value,label])=>`<div class="tile" style="--c:var(--blue)"><b>${insightsOff&&label!=='Followers'?'—':analyticsValue(value)}</b><span>${label}</span></div>`).join('');
-  }
-  const posts=igMedia?.items||[];
-  $('#igGrid').innerHTML=posts.map(post=>{
-    const label=(post.caption||'Instagram post').slice(0,140);
-    const i=post.insights||{};
-    const na=post.insightsAvailable===false;
-    const v=x=>na?'—':analyticsValue(x);
-    return`<div class="ig-card"><div class="ig-type">${esc(post.media_type||'POST')}</div><div class="ig-cap">${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label)}</div><div class="ig-stats"><div><b>${v(i.views)}</b>Views</div><div><b>${v(i.reach)}</b>Reach</div><div><b>${analyticsValue(i.likes)}</b>Likes</div><div><b>${analyticsValue(i.comments)}</b>Comments</div><div><b>${v(i.saved)}</b>Saved</div><div><b>${v(i.shares)}</b>Shares</div></div></div>`;
-  }).join('')||'<p class="muted">No Instagram posts yet.</p>';
-  renderIgBestTime();
-}
+function renderIgAnalytics(){if(view==='analytics')rAnalytics()}
 function renderIgBestTime(){
   const el=$('#igBestTime');if(!el)return;
   if(!igBestTimeData){el.innerHTML='<p class="muted">Loading best-time insights…</p>';return}
@@ -1440,21 +1422,11 @@ function loadIgBestTime(force){
     .catch(()=>{igBestTimeData={connected:false,heatmap:[],bestTimes:[]};renderIgBestTime()})
     .finally(()=>{igBestTimeLoading=false});
 }
-async function loadIgInsightsAndMedia(force){
-  // Load independently so an insights failure never hides the post grid.
-  const forAccount=igAccount;
-  const [media,insights]=await Promise.allSettled([
-    window.admissionData.api('/api/instagram/media'+igQ({refresh:force?'1':''})),
-    window.admissionData.api('/api/instagram/insights'+igQ({refresh:force?'1':''})),
-  ]);
+async function loadIgPostsFor(force){
+  const forAccount=igAccount;let media=null,problem='';
+  try{media=await window.admissionData.api('/api/instagram/media'+igQ({refresh:force?'1':''}))}catch(e){problem=e.message||'Could not load the posts'}
   if(forAccount!==igAccount)return; // the user switched account while this was loading
-  igMedia=media.status==='fulfilled'?media.value:null;
-  igInsights=insights.status==='fulfilled'?insights.value:null;
-  renderIgAnalytics();
-  if(analyticsData)renderAnalytics();
-  const problems=[media.status==='rejected'?(media.reason?.message||'Could not load Instagram posts'):'',insights.status==='rejected'?(insights.reason?.message||'Could not load Instagram insights'):''].filter(Boolean);
-  const updated=igMedia?.fetchedAt?`Updated ${new Date(igMedia.fetchedAt).toLocaleString()}`:'';
-  $('#igAnalyticsStatus').textContent=[updated,...problems].filter(Boolean).join(' · ');
+  igMedia=media||{items:[],problem};if(view==='analytics')renderAnalytics();
 }
 function rInstagram(){
   if(!window.__authUser?.isAdmin)return;
@@ -1475,7 +1447,7 @@ function loadIgDetails(){
   const c=igData?.connection;
   if(!c?.connected||igDetailsFor===c.igUserId)return;
   igDetailsFor=c.igUserId;
-  loadIgSubStatus();loadIgSyncStatus();loadIgBestTime();loadIgInsightsAndMedia(false);
+  loadIgSubStatus();loadIgSyncStatus();loadIgBestTime();loadIgPostsFor(false);
 }
 /* ---------- Instagram page: numbers, comments and DMs per account ---------- */
 const ig={sel:(()=>{try{return localStorage.getItem('igSel')||''}catch{return''}})(),days:7,tab:'comment',word:'',q:'',wait:false,ov:{},busy:{},feed:null,posts:null,gen:0,open:'',starting:false};
@@ -1499,19 +1471,23 @@ function rIgCards(){
 }
 function loadIgOv(id,days,force){
   const k=id+':'+days,o=ig.ov[k];if(ig.busy[k]||(!force&&o&&now()-o.loadedAt<6e5))return;ig.busy[k]=true;
-  igApi(`overview?account=${id}&days=${days}${force?'&refresh=1':''}`).then(d=>{ig.ov[k]={...d,loadedAt:now()}}).catch(e=>{ig.ov[k]={error:e.message||'Could not load the numbers',loadedAt:now()-54e4}}).finally(()=>{ig.busy[k]=false;if(view==='instagram'){rIgCards();rIgNumbers()}});
+  return igApi(`overview?account=${id}&days=${days}${force?'&refresh=1':''}`).then(d=>{ig.ov[k]={...d,loadedAt:now()}}).catch(e=>{ig.ov[k]={error:e.message||'Could not load the numbers',loadedAt:now()-54e4}}).finally(()=>{ig.busy[k]=false;if(view==='instagram'){rIgCards();rIgNumbers()}if(view==='analytics')renderAnalytics()});
 }
 function rIgNumbers(){
   const id=igCur(),o=ig.ov[id+':'+ig.days],a=igAccounts().find(x=>x.igUserId===id);if(!a)return;
   $('#igpName').textContent='@'+(a.username||a.igUserId);$$('#igpDays [data-d]').forEach(b=>{b.classList.toggle('on',+b.dataset.d===ig.days);b.setAttribute('aria-pressed',+b.dataset.d===ig.days)});
   const note=o?.error||o?.note||'';$('#igpNote').hidden=!note;$('#igpNote').textContent=note;
+  igDraw(o,ig.days,'#igpKpis','#igpBars','#igpLab');
+}
+// Tiles and daily bars for one account; used by the Instagram and Analytics pages.
+function igDraw(o,days,kpis,bars,lab){
   const K=[['views','Views'],['reach','Accounts reached'],['total_interactions','Interactions'],['likes','Likes'],['comments','Comments'],['shares','Shares'],['saves','Saves'],['profile_views','Profile visits'],['website_clicks','Link taps']];
-  const ch=k=>{const c=o?.totals?.[k],p=o?.previous?.[k];if(c==null||p==null)return'';if(!p)return c?'none in the period before':'same as before';const d=Math.round((c-p)/p*100);return(d>0?'▲ ':d<0?'▼ ':'')+Math.abs(d)+'% vs previous '+ig.days+' days'};
-  $('#igpKpis').innerHTML=`<div><span>Followers</span><b>${igNum(o?.followers)}</b></div>`+K.map(([k,t])=>`<div><span>${t}</span><b>${o?igNum(o.totals?.[k]):'…'}</b><span>${ch(k)}</span></div>`).join('');
+  const ch=k=>{const c=o?.totals?.[k],p=o?.previous?.[k];if(c==null||p==null)return'';if(!p)return c?'none in the period before':'same as before';const d=Math.round((c-p)/p*100);return(d>0?'▲ ':d<0?'▼ ':'')+Math.abs(d)+'% vs previous '+days+' days'};
+  $(kpis).innerHTML=`<div><span>Followers</span><b>${igNum(o?.followers)}</b></div>`+K.map(([k,t])=>`<div><span>${t}</span><b>${o?igNum(o.totals?.[k]):'…'}</b><span>${ch(k)}</span></div>`).join('');
   const S=o?.series||[],max=Math.max(1,...S.map(d=>d.views||0)),day=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
-  $('#igpBars').innerHTML=S.map(d=>`<i class="${d.views==null?'na':''}" style="height:${d.views==null?2:Math.max(1.5,d.views/max*100)}%" title="${day(d.date)}: ${d.views==null?'not available yet':igNum(d.views)+' views, '+igNum(d.reach)+' reached'}"></i>`).join('');
-  $('#igpBars').setAttribute('aria-label',S.map(d=>day(d.date)+' '+igNum(d.views)).join(', ')||'No daily views yet');
-  $('#igpLab').innerHTML=S.length?`<span>${day(S[0].date)}</span><span>Highest day: ${igNum(S.some(d=>d.views!=null)?Math.max(...S.map(d=>d.views||0)):null)}</span><span>${day(S.at(-1).date)}</span>`:'';
+  $(bars).innerHTML=S.map(d=>`<i class="${d.views==null?'na':''}" style="height:${d.views==null?2:Math.max(1.5,d.views/max*100)}%" title="${day(d.date)}: ${d.views==null?'not available yet':igNum(d.views)+' views, '+igNum(d.reach)+' reached'}"></i>`).join('');
+  $(bars).setAttribute('aria-label',S.map(d=>day(d.date)+' '+igNum(d.views)).join(', ')||'No daily views yet');
+  $(lab).innerHTML=S.length?`<span>${day(S[0].date)}</span><span>Highest day: ${igNum(S.some(d=>d.views!=null)?Math.max(...S.map(d=>d.views||0)):null)}</span><span>${day(S.at(-1).date)}</span>`:'';
 }
 const igFeedUrl=before=>'feed?'+new URLSearchParams({account:igCur(),kind:ig.tab,word:ig.word,q:ig.q,waiting:ig.wait?'1':'',before:before||''});
 const igDraft=()=>!!$$('#igpList textarea').find(t=>t.value.trim());
@@ -1555,69 +1531,28 @@ async function syncIgAccounts(show){
   if(view==='instagram'&&ig.tab!=='posts'&&!igDraft()&&!ig.open&&!(ig.feed?.items.length>50))loadIgFeed();
 }
 function analyticsValue(value){return Math.round(Number(value)||0).toLocaleString('en-IN')}
-function analyticsCell(value){return value==null||!Number.isFinite(Number(value))?'—':analyticsValue(value)}
-// Recent posts: Instagram Login rows take the latest /api/instagram/media insights, which may be newer than the loaded snapshot.
-function postsWithIgMedia(posts){
-  if(!igMedia?.items?.length)return posts;
-  const metric=(item,key,fallback)=>{const v=item.insights?.[key];return v==null?(fallback??null):v};
-  const fromMedia=item=>{const na=item.insightsAvailable===false;return{
-    views:na?null:metric(item,'views'),reach:na?null:metric(item,'reach'),
-    likes:metric(item,'likes',item.like_count),comments:metric(item,'comments',item.comments_count),
-    saved:na?null:metric(item,'saved'),shares:na?null:metric(item,'shares')}};
-  const byId=new Map(igMedia.items.map(item=>[String(item.id),item]));
-  const seen=new Set();
-  const merged=posts.map(post=>{
-    if(post.network!=='instagram_login')return post;
-    const item=byId.get(String(post.id));if(!item)return post;
-    seen.add(String(item.id));return{...post,...fromMedia(item)};
-  });
-  for(const item of igMedia.items){
-    if(seen.has(String(item.id)))continue;
-    merged.push({network:'instagram_login',id:item.id,name:item.caption||'Instagram post',permalink:item.permalink||'',thumbnailUrl:'',
-      publishedAt:item.timestamp?Date.parse(item.timestamp):0,leads:0,...fromMedia(item)});
-  }
-  return merged;
-}
 function renderAnalytics(){
-  if(!analyticsData)return;
-  $('#btnAnalyticsRefresh').hidden=!window.__authUser?.isAdmin;
-  const current=analyticsData.current||{},previous=analyticsData.previous||{},change=analyticsData.change||{};
-  const cards=[['views','Views'],['reach','Reach'],['likes','Likes'],['comments','Comments'],['saved','Saved'],['shares','Shares'],['profileViews','Profile views'],['followerCount','Followers']];
-  $('#analyticsKpis').innerHTML=cards.map(([key,label])=>{
-    const delta=key==='followerCount'&&analyticsData.followerGrowth!=null?`${analyticsData.followerGrowth>=0?'+':''}${analyticsValue(analyticsData.followerGrowth)} vs previous period`:change[key]==null?'No previous comparison':`${change[key]>=0?'+':''}${change[key].toFixed(1)}% vs previous period`;
-    return`<div class="tile" style="--c:var(--blue)"><b>${analyticsValue(current[key])}</b><span>${label}</span><small class="small">${esc(delta)}</small></div>`
-  }).join('');
-  const series=analyticsData.series||[],chart=$('#analyticsChart');
-  if(!series.length)chart.innerHTML='<text x="400" y="110" text-anchor="middle" fill="currentColor">No snapshots yet. Use Refresh after connecting Meta.</text>';
-  else{
-    const max=Math.max(1,...series.map(x=>Number(x.views)||0)),left=36,right=780,top=18,bottom=190;
-    const points=series.map((item,index)=>`${left+(series.length<2?0:index*(right-left)/(series.length-1))},${bottom-(Number(item.views)||0)/max*(bottom-top)}`).join(' ');
-    chart.innerHTML=`<line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="var(--line)"/><polyline fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}"/><text x="${left}" y="212" fill="currentColor" font-size="12">${esc(series[0].date)}</text><text x="${right}" y="212" text-anchor="end" fill="currentColor" font-size="12">${esc(series.at(-1).date)}</text>`;
-  }
-  const numericKeys=['views','reach','likes','comments','saved','shares','leads'];
-  const posts=postsWithIgMedia([...(analyticsData.posts||[])]).sort((a,b)=>{
-    const key=analyticsSort.key, empty=numericKeys.includes(key)?-1:'', av=a[key]??empty,bv=b[key]??empty;
-    const cmp=typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv));
-    return cmp*analyticsSort.direction;
-  });
-  const headers=[['name','Post'],['network','Network'],['views','Views'],['reach','Reach'],['likes','Reactions'],['comments','Comments'],['saved','Saved'],['shares','Shares'],['leads','Leads']];
-  $('#analyticsPosts').innerHTML=`<thead><tr>${headers.map(([key,label])=>`<th class="${numericKeys.includes(key)?'r':''}"><button class="ghost" data-analytics-sort="${key}">${label}${analyticsSort.key===key?(analyticsSort.direction>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>${posts.map(post=>{
-    let image='';try{const u=new URL(post.thumbnailUrl);if(u.protocol==='https:')image=`<img src="${esc(u.href)}" alt="" loading="lazy" width="48" height="48" style="object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px">`}catch(_){ }
-    const label=String(post.name||'').slice(0,110)||'Post';
-    const title=`<span class="post-title">${esc(label)}</span>`;
-    return`<tr><td>${image}${post.permalink?`<a href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${['instagram','instagram_login'].includes(post.network)?'Instagram':'Facebook'}</td>${['views','reach','likes','comments','saved','shares'].map(key=>`<td class="r">${analyticsCell(post[key])}</td>`).join('')}<td class="r">${analyticsValue(post.leads)}</td></tr>`
-  }).join('')||'<tr><td colspan="9" class="muted">No post snapshots for this period.</td></tr>'}</tbody>`;
+  const c=igData?.connection,on=!!c?.connected;$('#anBody').hidden=!on;if(!on)return;
+  const sel=$('#igAccountSel'),opts=igAccountOptions();if(sel.innerHTML!==opts)sel.innerHTML=opts;
+  const days=Number($('#analyticsDays').value)||7,o=ig.ov[c.igUserId+':'+days],note=o?.error||o?.note||'';
+  $('#anName').textContent='@'+(c.username||c.igUserId);$('#anNote').hidden=!note;$('#anNote').textContent=note;
+  $('#analyticsUpdated').textContent=o?.fetchedAt?`Updated ${new Date(o.fetchedAt).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}`:'';
+  $('#analyticsStatus').textContent=o?'':'Loading the numbers…';
+  igDraw(o,days,'#analyticsKpis','#anBars','#anLab');
+  const keys=[['views','Views'],['reach','Reach'],['likes','Likes'],['comments','Comments'],['saved','Saves'],['shares','Shares']];
+  const val=(p,k)=>p.insights?.[k]??(k==='likes'?p.like_count:k==='comments'?p.comments_count:null)??null;
+  const S=analyticsSort,posts=[...(igMedia?.items||[])].sort((a,b)=>(S.key==='timestamp'?Date.parse(a.timestamp||0)-Date.parse(b.timestamp||0):(val(a,S.key)??-1)-(val(b,S.key)??-1))*S.direction);
+  const th=(k,t,r)=>`<th class="${r?'r':''}"><button class="ghost" data-analytics-sort="${k}">${t}${S.key===k?(S.direction>0?' ↑':' ↓'):''}</button></th>`;
+  $('#analyticsPosts').innerHTML=`<thead><tr><th>Post</th>${th('timestamp','Date')}${keys.map(([k,t])=>th(k,t,1)).join('')}</tr></thead><tbody>${posts.map(p=>{
+    const image=safeImgSrc(p.thumbnail_url),title=`<span class="post-title">${esc((p.caption||'Instagram post').slice(0,110))}</span>`;
+    return`<tr><td>${image?`<img src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer" width="48" height="48" style="object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px">`:''}${p.permalink?`<a href="${esc(p.permalink)}" target="_blank" rel="noopener noreferrer">${title}</a>`:title}</td><td>${p.timestamp?new Date(p.timestamp).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—'}</td>${keys.map(([k])=>`<td class="r">${igNum(val(p,k))}</td>`).join('')}</tr>`}).join('')||`<tr><td colspan="8" class="muted">${esc(!igMedia?'Loading posts…':igMedia.problem||'This account has no posts yet.')}</td></tr>`}</tbody>`;
 }
 function rAnalytics(){
-  $('#btnAnalyticsRefresh').hidden=!window.__authUser?.isAdmin;
-  if(!analyticsData&&!analyticsLoading){
-    analyticsLoading=true;$('#analyticsStatus').textContent='Loading Meta snapshots…';
-    const days=Number($('#analyticsDays').value)||30;
-    window.admissionData.api(`/api/analytics?days=${days}`).then(data=>{analyticsData=data;renderAnalytics();$('#analyticsUpdated').textContent=data.fetchedAt?`Updated ${new Date(data.fetchedAt).toLocaleString()}`:'No scheduled snapshot yet';$('#analyticsStatus').textContent=data.posts?.length?'':'No snapshots yet. Select your Meta assets, then use Refresh.'})
-      .catch(error=>{$('#analyticsStatus').textContent=error.message||'Could not load Meta Analytics'})
-      .finally(()=>{analyticsLoading=false});
-  }
-  renderAnalytics();
+  const admin=!!window.__authUser?.isAdmin,c=igData?.connection;$('#anTools').hidden=!admin||(!!igData&&!c?.connected);
+  if(!admin){$('#anBody').hidden=true;$('#analyticsStatus').textContent='Only an admin can see Instagram numbers.';return}
+  if(!igData){$('#analyticsStatus').textContent='Loading accounts…';return}
+  if(!c?.connected){$('#anBody').hidden=true;$('#analyticsStatus').innerHTML='No Instagram account is connected yet. <a href="#instagram">Connect one</a>';return}
+  loadIgOv(c.igUserId,Number($('#analyticsDays').value)||7);renderAnalytics();
 }
 function adsMoney(value){
   const currency=adsData?.currency||metaData?.connection?.selected?.adAccountCurrency||'USD';
@@ -1633,18 +1568,67 @@ function renderAds(){
     const best=adsData.level==='ad'&&row.adId===adsData.bestAdId,worst=adsData.level==='ad'&&row.adId===adsData.worstAdId;
     const rowStyle=best?'background:color-mix(in srgb,var(--ok) 12%,transparent)':worst?'background:color-mix(in srgb,var(--hot) 12%,transparent)':'';
     return`<tr style="${rowStyle}"><td>${row.campaignLink?`<a href="${esc(row.campaignLink)}" target="_blank" rel="noopener noreferrer">${esc(row.campaignName||'—')}</a>`:esc(row.campaignName||'—')}${best?' · Best':worst?' · Highest CPL':''}</td><td>${esc(row.adsetName||'—')}</td><td>${esc(row.adName||'—')}</td><td class="r">${adsMoney(row.spend)}</td><td class="r">${analyticsValue(row.impressions)}</td><td class="r">${analyticsValue(row.reach)}</td><td class="r">${analyticsValue(row.clicks)}</td><td class="r">${Number(row.ctr||0).toFixed(2)}%</td><td class="r">${analyticsValue(row.platformLeads)}</td><td class="r">${analyticsValue(row.leads)}</td><td class="r">${analyticsValue(row.customers)}</td><td class="r">${row.leads?Number(row.conversion||0).toFixed(1)+'%':'—'}</td><td class="r">${adsMoney(row.costPerLead)}</td><td class="r">${row.customers?adsMoney(row.costPerCustomer):'—'}</td><td>${row.campaignLink?`<a href="${esc(row.campaignLink)}" target="_blank" rel="noopener noreferrer">Open in Ads Manager</a>`:'—'}</td></tr>`
-  }).join('')||'<tr><td colspan="15" class="muted">No Ads Insights snapshot for this period. Refresh after selecting an ad account.</td></tr>'}</tbody>`;
+  }).join('')||'<tr><td colspan="15" class="muted">No ad results for this period.</td></tr>'}</tbody>`;
+}
+let adAcct=null,adAcctLoading=false,adsSyncTried=0;
+function loadAds(){
+  adsLoading=true;const days=Number($('#adsDays').value)||7,level=$('#adsLevel').value||'ad';
+  return window.admissionData.api(`/api/ads?days=${days}&level=${level}`).then(data=>{adsData=data;renderAds();$('#adsUpdated').textContent=data.fetchedAt?`Updated ${new Date(data.fetchedAt).toLocaleString()}`:''})
+    .catch(error=>{adsData={rows:[]};$('#adsStatus').textContent=error.message||'Could not load ad results'}).finally(()=>{adsLoading=false});
+}
+async function syncAds(){
+  const button=$('#btnAdsRefresh');button.disabled=true;adsSyncTried=now();$('#adsStatus').textContent='Getting the latest numbers from Meta…';
+  try{await window.admissionData.api('/api/meta/refresh-ads',{method:'POST',body:'{}'});if(adAcct)adAcct.lastSyncAt=now();$('#adsStatus').textContent='';await loadAds();if(adsData?.rows&&!adsData.rows.length)$('#adsStatus').textContent='Connected. No ad has run in this period, so there are no numbers yet.'}
+  catch(error){$('#adsStatus').textContent=error.message||'Could not get ad numbers'}
+  finally{button.disabled=false}
+}
+async function loadAdAcct(refresh){
+  if(adAcctLoading)return;adAcctLoading=true;
+  try{adAcct=await window.admissionData.api('/api/meta/ad-accounts'+(refresh?'?refresh=1':''));renderAdAcct();
+    if(refresh&&!adAcct.ready)toast('No ad account is shared yet');
+    if(view==='ads'&&adAcct.ready&&now()-(adAcct.lastSyncAt||0)>3*HR&&now()-adsSyncTried>10*6e4)syncAds()}
+  catch(error){$('#adsStatus').textContent=error.message||'Could not load ad accounts'}
+  finally{adAcctLoading=false}
+}
+const CAMP={ACTIVE:'Running',PAUSED:'Paused',IN_PROCESS:'Being checked by Meta',WITH_ISSUES:'Has a problem',ARCHIVED:'Archived',DELETED:'Deleted'};
+function renderAdAcct(){
+  const A=adAcct;if(!A)return;const list=A.accounts||[];
+  $('#adsSetup').hidden=A.ready;$('#btnAdsRefresh').hidden=!A.ready;$('#btnAdsMake').hidden=!A.ready;
+  $('#adsAcctWrap').hidden=!list.length;$('#adsAcct').innerHTML=list.map(a=>`<option value="${esc(a.id)}"${a.id===A.selectedId?' selected':''}>${esc(a.name)} (${esc(a.currency)})</option>`).join('');
+  $('#adsCampCard').hidden=!A.ready;
+  $('#adsCampTable').innerHTML=`<thead><tr><th>Campaign</th><th>Status</th><th>Made</th><th>Open</th></tr></thead><tbody>${(A.campaigns||[]).map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(CAMP[c.status]||c.status)}</td><td>${c.createdAt?new Date(c.createdAt).toLocaleDateString('en-IN'):'—'}</td><td><a href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">Ads Manager</a></td></tr>`).join('')||`<tr><td colspan="4" class="muted">${esc(A.note||'No campaigns yet.')}</td></tr>`}</tbody>`;
 }
 function rAds(){
-  $('#btnAdsRefresh').hidden=!window.__authUser?.isAdmin;
-  if(!adsData&&!adsLoading){
-    adsLoading=true;$('#adsStatus').textContent='Loading Ads Insights…';
-    const days=Number($('#adsDays').value)||7,level=$('#adsLevel').value||'ad';
-    window.admissionData.api(`/api/ads?days=${days}&level=${level}`).then(data=>{adsData=data;renderAds();$('#adsUpdated').textContent=data.fetchedAt?`Updated ${new Date(data.fetchedAt).toLocaleString()}`:'';$('#adsStatus').textContent=data.rows?.length?'':'No Ads snapshot yet. Check Connect Meta and wait for the 3-hour sync, or refresh.'})
-      .catch(error=>{$('#adsStatus').textContent=error.message||'Could not load Ads Insights'})
-      .finally(()=>{adsLoading=false});
-  }
-  renderAds();
+  const admin=!!window.__authUser?.isAdmin;if(!admin)$('#btnAdsRefresh').hidden=true;
+  if(!adsData&&!adsLoading)loadAds();
+  if(admin&&!adAcct)loadAdAcct();
+  renderAds();renderAdAcct();
+}
+// Makes a paused ad from an Instagram post. Starting it is done in Ads Manager.
+async function openAdMaker(post){
+  if(!adAcct)await loadAdAcct();
+  if(!adAcct?.ready){location.hash='#ads';toast('Connect your ad account first');return}
+  const a=adAcct.accounts.find(x=>x.id===adAcct.selectedId)||{},min=Math.ceil(a.minDaily||0),start=Math.max(min,a.currency==='INR'?200:5);
+  $('#modalBody').innerHTML=`<h2 style="font-size:22px;margin-bottom:6px">Make an ad from this post</h2>
+    <p class="small">${esc((post.caption||'Instagram post').slice(0,120))}</p>
+    <form id="adForm" class="copy-panel" style="margin-top:12px"><div class="form">
+      <label>What do you want?<select name="goal"><option value="views">More people see it</option><option value="engagement">More likes and comments</option></select></label>
+      <label>Where?<select name="place"><option value="TN">Tamil Nadu</option><option value="IN">All India</option></select></label>
+      <label>Budget per day (${esc(a.currency||'')})<input name="daily" type="number" min="${min||1}" step="any" value="${start}" required></label>
+      <label>Number of days<input name="days" type="number" min="1" max="30" step="1" value="5" required></label>
+      <label>Age from<input name="ageMin" type="number" min="18" max="65" value="18" required></label>
+      <label>Age to<input name="ageMax" type="number" min="18" max="65" value="50" required></label></div>
+      <p id="adTotal" class="small"></p>
+      <p class="small">The ad is made <b>paused</b>. It spends nothing until you turn it on in Meta Ads Manager.</p>
+      <p id="adErr" class="small" role="alert" style="color:var(--hot)"></p>
+      <div class="acts"><button class="pri" type="submit">Make paused ad</button><button type="button" id="mNo">Cancel</button></div></form>`;
+  $('#modal').hidden=false;$('#scrim').hidden=false;$('#mNo').onclick=hideModal;
+  const f=$('#adForm'),n=k=>Number(f[k].value),total=()=>{$('#adTotal').textContent=`If you turn it on, it can spend up to about ${a.currency} ${(n('daily')*n('days')||0).toLocaleString('en-IN')} in total.`};
+  f.oninput=total;total();
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;b.textContent='Making…';$('#adErr').textContent='';
+    try{const x=await window.admissionData.api('/api/meta/ad-draft',{method:'POST',body:JSON.stringify({igUserId:adStudioData?.igUserId||igAccount,mediaId:post.id,goal:f.goal.value,place:f.place.value,daily:n('daily'),days:n('days'),ageMin:n('ageMin'),ageMax:n('ageMax'),name:(post.caption||'').replace(/\s+/g,' ').slice(0,60)})});
+      loadAdAcct();$('#modalBody').innerHTML=`<h2 style="font-size:22px;margin-bottom:8px">Your ad is ready and paused</h2><p>Nothing is being spent. Open Ads Manager to check it and turn it on.</p><div class="acts" style="margin-top:12px"><a class="btn pri" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Open Ads Manager</a><button id="mNo">Close</button></div>`;$('#mNo').onclick=hideModal}
+    catch(error){$('#adErr').textContent=error.message||'Could not make the ad';b.disabled=false;b.textContent='Make paused ad'}};
 }
 
 /* ---------- ad studio ---------- */
@@ -1699,6 +1683,7 @@ function openCopyPanel(post){
     finally{copyBusy=false;btn.disabled=false;btn.textContent='Generate'}
   };
 }
+const adBtn=post=>window.__authUser?.isAdmin?`<button data-makead="${esc(post.id)}">Make ad</button>`:'';
 function renderAdStudio(){
   $('#btnAdStudioRefresh').hidden=!window.__authUser?.isAdmin;
   if(!adStudioData){$('#adStudioStatus').textContent='Loading Instagram posts…';$('#adStudioTop').innerHTML='';$('#adStudioList').innerHTML='';$('#adStudioEmpty').innerHTML='';return}
@@ -1725,7 +1710,7 @@ function renderAdStudio(){
         <div class="small">Reach ${analyticsValue(top.metrics.reach)} · Engagement ${top.metrics.engagementRatePct}% · Saves ${analyticsValue(top.metrics.saved)} · Shares ${analyticsValue(top.metrics.shares)}</div></div>
       </div>
       <p class="muted" style="margin-top:12px">${esc(top.why)}</p>
-      <div class="acts" style="margin-top:12px">${top.permalink?`<a class="btn" href="${esc(top.permalink)}" target="_blank" rel="noopener noreferrer">View post</a>`:''}<button class="pri" data-compose="${esc(top.id)}">Write ad copy</button></div>
+      <div class="acts" style="margin-top:12px">${top.permalink?`<a class="btn" href="${esc(top.permalink)}" target="_blank" rel="noopener noreferrer">View post</a>`:''}<button class="pri" data-compose="${esc(top.id)}">Write ad copy</button>${adBtn(top)}</div>
     </div>
   </div>`;
   $('#adStudioList').innerHTML=posts.map(post=>{
@@ -1734,7 +1719,7 @@ function renderAdStudio(){
       ${image?`<img src="${esc(image)}" alt="">`:'<div class="noimg"></div>'}
       <div><div style="font-weight:600">${esc((post.caption||'Instagram post').slice(0,90)||'Instagram post')}</div><div class="small">${esc(post.bestObjective)} · Reach ${analyticsValue(post.metrics.reach)} · Eng ${post.metrics.engagementRatePct}%${post.insightsMissing?' · insights missing':''}</div></div>
       <div class="ascore" style="--sc:${post.score}"><b>${post.score}</b></div>
-      <div class="adq acts">${post.permalink?`<a class="btn" href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">View</a>`:''}<button data-compose="${esc(post.id)}">Write ad copy</button></div>
+      <div class="adq acts">${post.permalink?`<a class="btn" href="${esc(post.permalink)}" target="_blank" rel="noopener noreferrer">View</a>`:''}<button data-compose="${esc(post.id)}">Write ad copy</button>${adBtn(post)}</div>
     </div>`;
   }).join('');
 }
@@ -1824,22 +1809,22 @@ $('#callList').onclick=async e=>{const b=e.target.closest('[data-c]');if(!b)retu
   if(b.dataset.c==='done'){await setMeta(l,{callAt:null,callNote:'',lastCallAt:now()});await saveLead(l.id,{lastOut:now()});toast('Call done')}
   else{const d=new Date();d.setDate(d.getDate()+1);d.setHours(10,0,0,0);await setMeta(l,{callAt:+d});toast('Moved to tomorrow, 10 am')}
   render()};
-$('#analyticsDays').onchange=()=>{analyticsData=null;if(view==='analytics')rAnalytics()};
+$('#analyticsDays').onchange=()=>rAnalytics();
 $('#btnAnalyticsRefresh').onclick=async()=>{
-  const button=$('#btnAnalyticsRefresh');button.disabled=true;$('#analyticsStatus').textContent='Refreshing Instagram and Page insights…';
-  try{await window.admissionData.api('/api/meta/refresh-analytics',{method:'POST',body:'{}'});analyticsData=await window.admissionData.api(`/api/analytics?days=${Number($('#analyticsDays').value)||30}`);renderAnalytics();$('#analyticsUpdated').textContent=`Updated ${new Date(analyticsData.fetchedAt||Date.now()).toLocaleString()}`;$('#analyticsStatus').textContent=''}
-  catch(error){$('#analyticsStatus').textContent=error.message||'Meta Analytics refresh failed'}
-  finally{button.disabled=false}
+  const c=igData?.connection;if(!c?.connected)return;
+  const button=$('#btnAnalyticsRefresh');button.disabled=true;button.textContent='Refreshing…';
+  await Promise.allSettled([loadIgOv(c.igUserId,Number($('#analyticsDays').value)||7,true),loadIgPostsFor(true)]);
+  loadIgBestTime(true);button.disabled=false;button.textContent='Refresh';
 };
-$('#analyticsPosts').onclick=e=>{const button=e.target.closest('[data-analytics-sort]');if(!button)return;const key=button.dataset.analyticsSort;analyticsSort=analyticsSort.key===key?{key,direction:-analyticsSort.direction}:{key,direction:key==='name'||key==='network'?1:-1};renderAnalytics()};
+$('#analyticsPosts').onclick=e=>{const button=e.target.closest('[data-analytics-sort]');if(!button)return;const key=button.dataset.analyticsSort;analyticsSort=analyticsSort.key===key?{key,direction:-analyticsSort.direction}:{key,direction:-1};renderAnalytics()};
 $('#adsDays').onchange=()=>{adsData=null;if(view==='ads')rAds()};
 $('#adsLevel').onchange=()=>{adsData=null;if(view==='ads')rAds()};
-$('#btnAdsRefresh').onclick=async()=>{
-  const button=$('#btnAdsRefresh');button.disabled=true;$('#adsStatus').textContent='Refreshing Meta Ads Insights…';
-  try{await window.admissionData.api('/api/meta/refresh-ads',{method:'POST',body:'{}'});adsData=await window.admissionData.api(`/api/ads?days=${Number($('#adsDays').value)||7}&level=${$('#adsLevel').value||'ad'}`);renderAds();$('#adsUpdated').textContent=`Updated ${new Date(adsData.fetchedAt||Date.now()).toLocaleString()}`;$('#adsStatus').textContent=''}
-  catch(error){$('#adsStatus').textContent=error.message||'Meta Ads refresh failed'}
-  finally{button.disabled=false}
-};
+$('#btnAdsRefresh').onclick=async()=>{await syncAds();loadAdAcct()};
+$('#btnAdsMake').onclick=()=>{location.hash='#adstudio'};
+$('#btnAdsConnect').onclick=()=>$('#btnIgConnect').click();
+$('#btnAdsCheck').onclick=async()=>{const b=$('#btnAdsCheck');b.disabled=true;await loadAdAcct(true);b.disabled=false};
+$('#adsAcct').onchange=async e=>{const v=e.target.value;try{await window.admissionData.api('/api/meta/ad-accounts',{method:'POST',body:JSON.stringify({accountId:v})});adsData=null;adAcct=null;adsSyncTried=0;rAds()}catch(x){toast(x.message||'Could not switch')}};
+$('#v-adstudio').addEventListener('click',e=>{const b=e.target.closest('[data-makead]');if(!b)return;const post=(adStudioData?.posts||[]).find(p=>p.id===b.dataset.makead);if(post)openAdMaker(post)});
 $('#btnAdStudioRefresh').onclick=async()=>{
   const button=$('#btnAdStudioRefresh');button.disabled=true;$('#adStudioStatus').textContent='Refreshing Instagram posts…';
   try{adStudioData=await window.admissionData.api('/api/adstudio/recommend'+igQ({refresh:'1'}));renderAdStudio();toast('Ad Studio refreshed')}
@@ -1903,25 +1888,20 @@ async function disconnectIgAccount(id,button){
   button.disabled=true;$('#igError').textContent='';
   try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:JSON.stringify({account:id})});
     if(igAccount===id){igAccount='';try{localStorage.removeItem('igAccount')}catch{}}
-    igData=null;igMedia=null;igInsights=null;igSub=null;igBestTimeData=null;adStudioData=null;rInstagram();toast(`${name} disconnected`)}
+    igData=null;igMedia=null;igSub=null;igBestTimeData=null;adStudioData=null;rInstagram();toast(`${name} disconnected`)}
   catch(e){$('#igError').textContent=e.message||'Could not disconnect Instagram';button.disabled=false}
 }
 $('#igAccountSel').onchange=e=>setIgAccount(e.target.value);
 $('#dashAcctSel').onchange=e=>setIgAccount(e.target.value);
 $('#btnIgDisconnect').onclick=async()=>{
   const button=$('#btnIgDisconnect');button.disabled=true;$('#igError').textContent='';
-  try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igInsights=null;igSub=null;rInstagram();toast('Instagram disconnected')}
+  try{await window.admissionData.api('/api/instagram/disconnect',{method:'POST',body:'{}'});igData=null;igMedia=null;igSub=null;rInstagram();toast('Instagram disconnected')}
   catch(e){$('#igError').textContent=e.message||'Could not disconnect Instagram'}finally{button.disabled=false}
 };
 $('#btnIgSubscribe').onclick=async()=>{
   const button=$('#btnIgSubscribe');button.disabled=true;$('#igError').textContent='';
   try{await window.admissionData.api('/api/instagram/subscribe',{method:'POST',body:JSON.stringify({account:igData?.connection?.igUserId||''})});igSub=await window.admissionData.api('/api/instagram/subscribe'+igQ());renderIgBody();toast('Instagram webhooks subscribed')}
   catch(e){$('#igError').textContent=e.message||'Could not subscribe Instagram webhooks'}finally{button.disabled=false}
-};
-$('#btnIgRefresh').onclick=async()=>{
-  const button=$('#btnIgRefresh');button.disabled=true;$('#igAnalyticsStatus').textContent='Refreshing Instagram posts and insights…';
-  try{await loadIgInsightsAndMedia(true);igBestTimeData=null;loadIgBestTime(true);toast('Instagram insights refreshed')}
-  catch(e){$('#igAnalyticsStatus').textContent=e.message||'Could not refresh Instagram insights'}finally{button.disabled=false}
 };
 $('#btnIgSync').onclick=async()=>{
   const button=$('#btnIgSync');button.disabled=true;$('#igSyncStatus').textContent='Syncing Instagram comments and DMs…';
