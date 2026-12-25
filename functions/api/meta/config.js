@@ -1,9 +1,11 @@
+import { scoped } from "../../../lib/workspace.js";
 import { decryptMetaToken, getMetaConnection, publicMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
 import { configError, graphGet, graphList, json, metaVersion, safeMetaError } from "./_shared.js";
 
 const REQUIRED = ["pages_show_list", "pages_read_engagement", "read_insights", "pages_manage_metadata", "pages_messaging", "pages_manage_ads", "leads_retrieval", "instagram_basic", "instagram_manage_insights", "instagram_manage_messages", "ads_read", "ads_management", "business_management"];
 
 export async function onRequestGet({ request, env }) {
+  env = await scoped(request, env);
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });

@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { isSameOrigin } from "../../../lib/verify.js";
 import { FEATURE_FB_LOGIN, encryptMetaToken, getMetaConnection, logMetaActivity, metaText, persistMetaConnection, publicMetaConnection, requireAdmin } from "../../../lib/meta-connect.js";
 import { configError, graphGet, graphList, json } from "./_shared.js";
@@ -16,6 +17,7 @@ function scopesFrom(debug) {
 }
 
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   if (!FEATURE_FB_LOGIN(env)) return json(404, { error: "Facebook Login is disabled; this company uses its Meta System User token" });
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;

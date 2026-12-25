@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { isSameOrigin } from "../../../lib/verify.js";
 import { logMetaActivity, requireAdmin } from "../../../lib/meta-connect.js";
 import { clearInsights, findAdAccounts, getAdsConnection, getAdsSource, listCampaigns, saveAdsConnection } from "../../../lib/meta-ad-accounts.js";
@@ -9,6 +10,7 @@ const view = (saved, extra = {}) => ({
 });
 
 export async function onRequestGet({ request, env }) {
+  env = await scoped(request, env);
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
@@ -23,6 +25,7 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   const auth = await requireAdmin(request, env);
   if (auth.response) return auth.response;
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
