@@ -1,4 +1,5 @@
 import { getMetaConnection } from "../../lib/meta-connect.js";
+import { getAdsConnection } from "../../lib/meta-ad-accounts.js";
 import { getSession, json } from "../../lib/verify.js";
 
 const safeDays = (value) => [7, 30, 90].includes(Number(value)) ? Number(value) : 7;
@@ -10,7 +11,7 @@ export async function onRequestGet({ request, env }) {
   const days = safeDays(query.get("days"));
   const level = ["campaign", "adset", "ad"].includes(query.get("level")) ? query.get("level") : "ad";
   try {
-    const [selectedRows, crmRows, connection] = await Promise.all([
+    const [selectedRows, crmRows, connection, shared] = await Promise.all([
       env.DB.prepare(`SELECT * FROM meta_ads_insights WHERE range_days = ? AND level = ?
         ORDER BY spend DESC, entity_id LIMIT 500`).bind(days, level).all(),
       env.DB.prepare(`SELECT m.ad_id, m.adset_id, m.campaign_id, COUNT(l.id) AS leads,
@@ -19,6 +20,7 @@ export async function onRequestGet({ request, env }) {
         WHERE m.range_days = ? AND m.level = 'ad' AND m.ad_id <> ''
         GROUP BY m.ad_id, m.adset_id, m.campaign_id LIMIT 500`).bind(days).all(),
       getMetaConnection(env.DB),
+      getAdsConnection(env.DB),
     ]);
     const byAd = new Map(), byAdset = new Map(), byCampaign = new Map();
     for (const item of crmRows.results || []) {
@@ -31,7 +33,8 @@ export async function onRequestGet({ request, env }) {
       };
       add(byAdset, item.adset_id); add(byCampaign, item.campaign_id);
     }
-    const accountId = String(connection?.selected?.adAccountNumber || "").replace(/\D/g, "").slice(0, 32);
+    const chosen = shared.accounts.find((item) => item.id === shared.selectedId);
+    const accountId = String(chosen?.number || connection?.selected?.adAccountNumber || "").replace(/\D/g, "").slice(0, 32);
     const rows = (selectedRows.results || []).map((row) => {
       const crm = level === "ad" ? byAd.get(row.ad_id) : level === "adset" ? byAdset.get(row.adset_id) : byCampaign.get(row.campaign_id);
       const leads = crm?.leads || 0, customers = crm?.customers || 0;
@@ -53,6 +56,6 @@ export async function onRequestGet({ request, env }) {
       return insight ? { ...item, costPerLead: Number(insight.cost_per_lead) || (Number(insight.leads) ? Number(insight.spend) / Number(insight.leads) : 0), costPerCustomer: Number(item.customers) ? Number(insight.spend) / Number(item.customers) : 0 } : null;
     }).filter(Boolean).filter((row) => Number(row.leads) > 0);
     adRows.sort((a, b) => a.costPerLead - b.costPerLead);
-    return json(200, { days, level, rows, currency: connection?.selected?.adAccountCurrency || "", bestAdId: adRows[0]?.ad_id || "", worstAdId: adRows.at(-1)?.ad_id || "", fetchedAt: rows[0]?.fetchedAt || null });
+    return json(200, { days, level, rows, currency: chosen?.currency || connection?.selected?.adAccountCurrency || "", bestAdId: adRows[0]?.ad_id || "", worstAdId: adRows.at(-1)?.ad_id || "", fetchedAt: rows[0]?.fetchedAt || shared.lastSyncAt || null });
   } catch (error) { return json(500, { error: String(error?.message || "Could not load Ads Insights").slice(0, 240) }); }
 }
