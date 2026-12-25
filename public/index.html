@@ -642,8 +642,8 @@ td.r,th.r{text-align:right;white-space:nowrap}
    script.onerror=()=>no(new Error('Could not load Google sign-in'));
    document.head.append(script);setTimeout(()=>no(new Error('Google sign-in timed out')),9000);
  });
- async function enter(user,isAdmin=false){
-   window.__authUser={...user,isAdmin:!!isAdmin};$('navMeta').hidden=!isAdmin;$('navIg').hidden=!isAdmin;$('authGate').hidden=true;$('conn').textContent='Live';$('conn').classList.add('live');
+ async function enter(user,isAdmin=false,space=""){
+   window.__authUser={...user,isAdmin:!!isAdmin,space:space||""};$('navMeta').hidden=!isAdmin;$('navIg').hidden=!isAdmin;$('authGate').hidden=true;$('conn').textContent='Live';$('conn').classList.add('live');
    if(location.hash==='#meta'||location.hash==='#instagram'){if(isAdmin)window.dispatchEvent(new Event('hashchange'));else location.hash='#inbox'}
    addAccountMenu(window.__authUser);resolveAuth(window.__authUser);
  }
@@ -667,7 +667,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
      const result=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({credential:response.credential})});
      const data=await result.json().catch(()=>({}));
      if(!result.ok){showError(data.error||'This account could not sign in.');loginBusy=false;return}
-     await enter(data.user,data.isAdmin);
+     await enter(data.user,data.isAdmin,data.space);
    }catch(error){showError('Could not sign in. Check your connection and try again.');loginBusy=false}
  }
  async function start(){
@@ -680,7 +680,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
      await loadGis();
      google.accounts.id.initialize({client_id:clientId,callback:onCredential,auto_select:false,cancel_on_tap_outside:true,itp_support:true,use_fedcm_for_prompt:true,use_fedcm_for_button:true});
      const sessionResponse=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
-     if(sessionResponse.ok){const data=await sessionResponse.json();await enter(data.user,data.isAdmin);return}
+     if(sessionResponse.ok){const data=await sessionResponse.json();await enter(data.user,data.isAdmin,data.space);return}
      showGate();
      if(sessionResponse.status!==401){const data=await sessionResponse.json().catch(()=>({}));showError(data.error||'Could not check your sign-in.')}
    }catch(error){showGate();showError('Google sign-in could not load. Check your connection and refresh.')}
@@ -956,7 +956,7 @@ function rWin(){
 }
 let qrReady=null;
 function rQr(){
-  const link=location.origin+'/enquiry?src='+$('#qrSrc').value;$('#qrLink').value=link;$('#btnQrOpen').href=link;
+  const sp=window.__authUser?.space,link=location.origin+'/enquiry?'+(sp?'s='+encodeURIComponent(sp)+'&':'')+'src='+$('#qrSrc').value;$('#qrLink').value=link;$('#btnQrOpen').href=link;
   qrReady=qrReady||new Promise((ok,no)=>{const x=document.createElement('script');x.src='/qr.js';x.onload=ok;x.onerror=()=>{qrReady=null;no()};document.head.append(x)});
   qrReady.then(()=>{const q=qrcode(0,'M');q.addData(link);q.make();const url=q.createDataURL(10,40);$('#qrImg').src=url;$('#btnQrSave').href=url}).catch(()=>toast('Could not draw the QR code'));
 }
