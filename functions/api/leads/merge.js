@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { getSession, isSameOrigin, json } from "../../../lib/verify.js";
 import { getLead, saveLead } from "../../../lib/leads.js";
 
@@ -32,6 +33,7 @@ export function combineLeads(keep, other) {
 
 // Joins two enquiries from the same person: details are combined, the whole conversation moves across, then the extra record goes.
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });

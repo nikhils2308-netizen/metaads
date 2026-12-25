@@ -1,3 +1,4 @@
+import { scoped } from "../../../lib/workspace.js";
 import { getSession, isSameOrigin, json } from "../../../lib/verify.js";
 import { getLead, saveLead } from "../../../lib/leads.js";
 
@@ -8,6 +9,7 @@ function leadId(params) {
 }
 
 export async function onRequestGet({ request, env, params }) {
+  env = await scoped(request, env);
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   try {
@@ -17,6 +19,7 @@ export async function onRequestGet({ request, env, params }) {
 }
 
 export async function onRequestPut({ request, env, params }) {
+  env = await scoped(request, env);
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
@@ -31,6 +34,7 @@ export async function onRequestPut({ request, env, params }) {
 }
 
 export async function onRequestPatch({ request, env, params }) {
+  env = await scoped(request, env);
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
@@ -60,6 +64,7 @@ export async function onRequestPatch({ request, env, params }) {
 }
 
 export async function onRequestDelete({ request, env, params }) {
+  env = await scoped(request, env);
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
