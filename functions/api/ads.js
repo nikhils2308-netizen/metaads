@@ -1,3 +1,4 @@
+import { scoped } from "../../lib/workspace.js";
 import { getMetaConnection } from "../../lib/meta-connect.js";
 import { getAdsConnection } from "../../lib/meta-ad-accounts.js";
 import { getSession, json } from "../../lib/verify.js";
@@ -5,6 +6,7 @@ import { getSession, json } from "../../lib/verify.js";
 const safeDays = (value) => [7, 30, 90].includes(Number(value)) ? Number(value) : 7;
 
 export async function onRequestGet({ request, env }) {
+  env = await scoped(request, env);
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   const query = new URL(request.url).searchParams;

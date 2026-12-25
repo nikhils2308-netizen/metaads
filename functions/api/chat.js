@@ -1,5 +1,6 @@
 // Optional AI replies through Claude. Free hosting; the Claude API itself is billed per use.
 // Without ANTHROPIC_API_KEY the app still works, using built-in rule-based replies.
+import { scoped } from "../../lib/workspace.js";
 import { getSession, json } from "../../lib/verify.js";
 
 const MAX_PROMPT = 24000;
@@ -12,6 +13,7 @@ export function onRequestGet({ env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  env = await scoped(request, env);
   if (!env.ANTHROPIC_API_KEY) return json(503, { error: "AI is not configured" });
 
   const user = await getSession(request, env); // only signed-in (and allowed) users can spend your AI credit

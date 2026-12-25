@@ -1,3 +1,4 @@
+import { allSpaces } from "../../lib/workspace.js";
 import { json } from "../../lib/verify.js";
 
 const encoder = new TextEncoder();
@@ -47,19 +48,20 @@ export async function onRequestPost({ request, env }) {
   const now = Date.now();
   const metaUserId = String(verifiedRequest.user_id);
   const confirmationCode = crypto.randomUUID().replace(/-/g, "");
-  const statements = [
-    env.DB.prepare(`INSERT INTO meta_deletion_requests (confirmation_code,status,requested_at,completed_at) VALUES (?,'completed',?,?)`)
-      .bind(confirmationCode, now, now),
-    env.DB.prepare(`DELETE FROM messages WHERE lead_id IN (
+  const record = env.DB.prepare(`INSERT INTO meta_deletion_requests (confirmation_code,status,requested_at,completed_at) VALUES (?,'completed',?,?)`)
+      .bind(confirmationCode, now, now);
+  const erase = (db) => [
+    db.prepare(`DELETE FROM messages WHERE lead_id IN (
       SELECT id FROM leads WHERE platform IN ('messenger','instagram') AND platform_user_id = ?
     )`).bind(metaUserId),
-    env.DB.prepare(`DELETE FROM followup_log WHERE lead_id IN (
+    db.prepare(`DELETE FROM followup_log WHERE lead_id IN (
       SELECT id FROM leads WHERE platform IN ('messenger','instagram') AND platform_user_id = ?
     )`).bind(metaUserId),
-    env.DB.prepare("DELETE FROM leads WHERE platform IN ('messenger','instagram') AND platform_user_id = ?").bind(metaUserId),
+    db.prepare("DELETE FROM leads WHERE platform IN ('messenger','instagram') AND platform_user_id = ?").bind(metaUserId),
   ];
   try {
-    await env.DB.batch(statements);
+    for (const space of await allSpaces(env)) if (space !== env) await space.DB.batch(erase(space.DB));
+    await env.DB.batch([record, ...erase(env.DB)]);
     const statusUrl = new URL("/data-deletion/", request.url);
     statusUrl.searchParams.set("code", confirmationCode);
     return json(200, { url: statusUrl.toString(), confirmation_code: confirmationCode });

@@ -1,5 +1,6 @@
 // Public enquiry form (/enquiry). No sign-in: students use it from a link or a printed QR code.
 import { isSameOrigin, json } from "../../lib/verify.js";
+import { spaceByNumber } from "../../lib/workspace.js";
 import { getSettings } from "../../lib/leads.js";
 import { clean, hasRecentContact, insertExternalLead } from "./webhooks/_shared.js";
 
@@ -7,8 +8,11 @@ const SOURCES = { web: "Website form", walkin: "Walk-in", seminar: "School semin
 const WINDOW = 10 * 60 * 1000;
 const hits = new Map();
 
-export async function onRequestGet({ env }) {
-  if (!env.DB) return json(503, { error: "The form is not available right now" });
+const spaceOf = (request, env) => spaceByNumber(env, new URL(request.url).searchParams.get("s"));
+
+export async function onRequestGet({ request, env }) {
+  env = await spaceOf(request, env);
+  if (!env?.DB) return json(503, { error: "The form is not available right now" });
   try {
     const profile = await getSettings(env.DB, "profile") || {};
     return json(200, {
@@ -29,7 +33,8 @@ export async function pickCounsellor(db, team) {
 
 export async function onRequestPost({ request, env }) {
   if (!isSameOrigin(request)) return json(403, { error: "Cross-origin request blocked" });
-  if (!env.DB) return json(503, { error: "The form is not available right now" });
+  env = await spaceOf(request, env);
+  if (!env?.DB) return json(503, { error: "The form is not available right now" });
   const raw = await request.text();
   if (raw.length > 8000) return json(413, { error: "The form is too long" });
   let body;

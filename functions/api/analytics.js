@@ -1,3 +1,4 @@
+import { scoped } from "../../lib/workspace.js";
 import { getSession, json } from "../../lib/verify.js";
 
 const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -6,6 +7,7 @@ const nullable = (value) => (value == null || !Number.isFinite(Number(value)) ? 
 const metrics = ["views", "reach", "likes", "comments", "saved", "shares", "profileViews", "followerCount"];
 
 export async function onRequestGet({ request, env }) {
+  env = await scoped(request, env);
   if (!await getSession(request, env)) return json(401, { error: "Sign in to continue" });
   if (!env.DB) return json(503, { error: "The D1 database is not configured" });
   const days = Math.max(7, Math.min(90, Number(new URL(request.url).searchParams.get("days")) || 30));
